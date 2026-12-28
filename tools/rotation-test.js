@@ -26,6 +26,7 @@ async function run(browser, device, c) {
     st.settings.courtCount = c.courts;
     st.settings['nextCount' + c.courts + 'x' + c.courts] = c.nexts;
     st.settings.autoArrangeMode = true;
+    st.settings.rotateGroups = true;
     const zones = [];
     for (let i = 1; i <= c.courts; i++) zones.push('court' + i);
     for (let i = 1; i <= c.nexts; i++) zones.push('next' + i);
@@ -91,9 +92,47 @@ async function run(browser, device, c) {
   await context.close();
 }
 
+// 模式切換：自動排場維持整組遞補，三種模式可切換且會保存。
+async function runModes(browser, device) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 638 }, isMobile: true, hasTouch: true, userAgent: UAS[device] });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => window.__badmintonIpadV1 && window.StatusAdmin && document.getElementById('statusArrangeMode'));
+  const mode = () => page.evaluate(() => { const s = window.__badmintonIpadV1.getState().settings; return [s.freePlayMode, s.autoArrangeMode, s.rotateGroups]; });
+  const pick = (value) => page.evaluate((v) => { const el = document.getElementById('statusArrangeMode'); el.value = v; el.onchange(); }, value);
+  assert.deepEqual(await mode(), [false, true, false], device + ' default stays 自動排場');
+  const groups = await page.evaluate(async () => {
+    const api = window.__badmintonIpadV1, st = api.getState();
+    st.settings.courtCount = 2; st.settings.nextCount2x2 = 2;
+    st.players = Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, name: 'P' + i, games: 0, color: '#bfdbfe', zone: ['court1', 'court2', 'next1'][i >> 2], slot: i % 4 + 1, sortOrder: i, isActive: true }));
+    api.setState(st);
+    window.__down = async (court) => { const d = api.courtDown(court); document.getElementById('modalOkBtn').__tapHandler(new Event('click', { cancelable: true })); await d; };
+    window.__at = (z) => api.getState().players.filter((p) => p.zone === z).map((p) => p.id).sort().join();
+    const seen = {};
+    for (let i = 0; i < 6; i++) { await window.__down('court' + (i % 2 + 1)); ['court1', 'court2', 'next1'].forEach((z) => { seen[window.__at(z)] = 1; }); }
+    return Object.keys(seen).length;
+  });
+  assert.equal(groups, 3, device + ' 自動排場 keeps whole groups');
+  await pick('rotate');
+  assert.deepEqual(await mode(), [false, true, true], device + ' rotate');
+  await page.evaluate(() => window.__down('court1'));
+  assert.deepEqual(await page.evaluate(() => [window.__at('next1').split(',').length, window.__at('next2').split(',').length]), [3, 1]);
+  await page.reload();
+  await page.waitForFunction(() => window.StatusAdmin && document.getElementById('statusArrangeMode'));
+  assert.deepEqual(await mode(), [false, true, true], device + ' rotate persists');
+  await pick('auto');
+  assert.deepEqual(await mode(), [false, true, false], device + ' auto');
+  assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().players.filter((p) => p.zone === 'next1').length), 4, device + ' leaving rotate refills next1');
+  assert.equal(await page.locator('.slot.await-finisher').count(), 0);
+  await pick('free');
+  assert.deepEqual(await mode(), [true, false, false], device + ' free');
+  await context.close();
+  console.log('PASS ' + device + ' arrange modes');
+}
+
 (async () => {
   const browser = await chromium.launch();
-  try { for (const device of Object.keys(UAS)) for (const c of CASES) await run(browser, device, c); }
+  try { for (const device of Object.keys(UAS)) { await runModes(browser, device); for (const c of CASES) await run(browser, device, c); } }
   finally { await browser.close(); }
   console.log('Rotation test passed.');
 })().catch((e) => { console.error(e); process.exit(1); });

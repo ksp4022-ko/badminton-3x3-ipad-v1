@@ -96,8 +96,8 @@
   document.getElementById('statusTileroster').onclick=openRoster;document.getElementById('statusTilevoice').onclick=openVoice;document.getElementById('statusTilecourts').onclick=openCourts;
   var update=session.querySelector('#updateTodayRosterBtn');update.textContent='更新今日名單 ›';update.hidden=true;
   var modes=element('div','status-session-settings'),modeField=element('label','','排場模式'),modeSelect=element('select');modeSelect.id='statusArrangeMode';
-  [['free','自由暢打'],['auto','自動排場']].forEach(function(item){var option=element('option','',item[1]);option.value=item[0];modeSelect.appendChild(option);});
-  modeSelect.onchange=function(){today.querySelector(modeSelect.value==='auto'?'#autoModeBtn':'#freeModeBtn').click();};modeField.appendChild(modeSelect);modes.appendChild(modeField);
+  [['free','自由暢打'],['auto','自動排場'],['rotate','輪換拆組']].forEach(function(item){var option=element('option','',item[1]);option.value=item[0];modeSelect.appendChild(option);});
+  modeSelect.onchange=function(){today.querySelector('#'+modeSelect.value+'ModeBtn').click();};modeField.appendChild(modeSelect);modes.appendChild(modeField);
   var voiceField=element('div','status-mode-field');voiceField.appendChild(element('span','','自動呼叫'));var voiceLink=element('button','');voiceLink.type='button';voiceLink.id='statusVoiceMode';voiceLink.onclick=function(){showTab('voice');};voiceField.appendChild(voiceLink);modes.appendChild(voiceField);quick.insertBefore(modes,today);
   today.querySelector('.today-mode-control').hidden=true;
   function textIfChanged(node,text){if(node.textContent!==text)node.textContent=text;}
@@ -118,7 +118,7 @@
    textIfChanged(nextSub,first?first.sub:courtCount+' 面場・預備 '+nextCount+' 組');
    metrics.classList.toggle('helpers-off',state.settings.helperTextEnabled===false);start.classList.toggle('helpers-off',state.settings.helperTextEnabled===false);
    [['roster','名單'],['voice','音源'],['courts','場地']].forEach(function(item){var tile=document.getElementById('statusTile'+item[0]),label=item[1]+'：'+(metricValues[item[0]].getAttribute('aria-label')||metricValues[item[0]].textContent);if(tile.getAttribute('aria-label')!==label)tile.setAttribute('aria-label',label);});
-   modeSelect.value=state.settings.autoArrangeMode?'auto':'free';
+   modeSelect.value=!state.settings.autoArrangeMode?'free':state.settings.rotateGroups?'rotate':'auto';
    var body=call.querySelector('#autoCallBody');textIfChanged(voiceLink,body.classList.contains('mode-edge')?'Edge 固定語音':body.classList.contains('mode-browser')?'網頁合成語音':body.classList.contains('mode-checking')?'檢查中…':'關閉');
   }
   function showTab(key){
@@ -176,7 +176,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.5.5';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.6.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
