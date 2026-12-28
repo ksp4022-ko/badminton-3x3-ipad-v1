@@ -1,0 +1,83 @@
+// 自動排場拆組：用真正的下場流程跑多輪，檢查組合覆蓋、公平性與人數不遺失。
+const path = require('path');
+const assert = require('assert');
+const { chromium } = require('playwright');
+const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
+const UAS = {
+  legacy: 'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1',
+  modern: 'Mozilla/5.0 (iPad; CPU OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1'
+};
+const CASES = [
+  { total: 12, courts: 2, nexts: 2, minPairs: 0.85, maxStay: 1, maxWait: 2 },
+  { total: 14, courts: 2, nexts: 2, minPairs: 0.6, maxStay: 0, maxWait: 3 },
+  { total: 16, courts: 2, nexts: 3, minPairs: 0.65, maxStay: 0, maxWait: 3 },
+  { total: 16, courts: 3, nexts: 3, minPairs: 0.6, maxStay: 1, maxWait: 2 }
+];
+
+async function run(browser, device, c) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 638 }, isMobile: true, hasTouch: true, userAgent: UAS[device] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => window.__badmintonIpadV1);
+  const r = await page.evaluate(async (c) => {
+    const api = window.__badmintonIpadV1, st = api.getState();
+    st.settings.courtCount = c.courts;
+    st.settings['nextCount' + c.courts + 'x' + c.courts] = c.nexts;
+    st.settings.autoArrangeMode = true;
+    const zones = [];
+    for (let i = 1; i <= c.courts; i++) zones.push('court' + i);
+    for (let i = 1; i <= c.nexts; i++) zones.push('next' + i);
+    st.players = Array.from({ length: c.total }, (_, i) => ({ id: 'p' + i, name: 'P' + i, games: 0, color: '#bfdbfe', zone: zones[Math.floor(i / 4)], slot: i % 4 + 1, sortOrder: i, isActive: true }));
+    api.setState(st);
+    const at = (z) => api.getState().players.filter((p) => p.zone === z).map((p) => p.id);
+    const pairs = {}, streak = {}, wait = {};
+    const out = { maxStay: 0, maxStreak: 0, maxWait: 0, bad: [] };
+    for (let round = 0; round < 24; round++) {
+      const court = 'court' + (round % c.courts + 1);
+      const off = at(court);
+      off.forEach((a, i) => off.slice(i + 1).forEach((b) => { pairs[[a, b].sort().join('|')] = 1; }));
+      const down = api.courtDown(court);
+      (document.getElementById('modalOkBtn').__tapHandler || function(){ document.getElementById('modalOkBtn').click(); })(new Event('click', { cancelable: true }));
+      await down;
+      const on = at(court);
+      const stay = on.filter((id) => off.includes(id));
+      out.maxStay = Math.max(out.maxStay, stay.length);
+      const players = api.getState().players;
+      players.forEach((p) => {
+        streak[p.id] = stay.includes(p.id) ? (streak[p.id] || 0) + 1 : off.includes(p.id) ? 0 : streak[p.id] || 0;
+        wait[p.id] = p.zone.startsWith('court') ? 0 : (wait[p.id] || 0) + 1;
+        out.maxStreak = Math.max(out.maxStreak, streak[p.id]);
+        out.maxWait = Math.max(out.maxWait, wait[p.id]);
+      });
+      const seats = players.map((p) => p.zone + '#' + p.slot);
+      if (on.length !== 4 || players.some((p) => p.zone === 'rest') || new Set(seats).size !== c.total) out.bad.push(round + ':' + seats.join(','));
+    }
+    const games = api.getState().players.map((p) => p.games);
+    out.gap = Math.max(...games) - Math.min(...games);
+    out.pairs = Object.keys(pairs).length / (c.total * (c.total - 1) / 2);
+    const reset = api.resetToday();
+    (document.getElementById('modalOkBtn').__tapHandler || function(){ document.getElementById('modalOkBtn').click(); })(new Event('click', { cancelable: true }));
+    await reset;
+    out.cleared = Object.keys(api.getState().playedTogether).length === 0;
+    return out;
+  }, c);
+  const label = `${device} ${c.total}人 ${c.courts}場`;
+  console.log(label, JSON.stringify(r));
+  assert.deepEqual(errors, [], label);
+  assert.deepEqual(r.bad, [], label + ' seats');
+  assert(r.pairs >= c.minPairs, label + ' pair coverage');
+  assert(r.maxStay <= c.maxStay && r.maxStreak <= 1, label + ' back-to-back');
+  assert(r.maxWait <= c.maxWait, label + ' wait');
+  assert(r.gap <= 4, label + ' games gap');
+  assert(r.cleared, label + ' reset clears history');
+  await context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try { for (const device of Object.keys(UAS)) for (const c of CASES) await run(browser, device, c); }
+  finally { await browser.close(); }
+  console.log('Rotation test passed.');
+})().catch((e) => { console.error(e); process.exit(1); });

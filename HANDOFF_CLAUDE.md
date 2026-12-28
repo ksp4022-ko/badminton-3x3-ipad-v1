@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.5.2`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量）。
+- 目前 APP_VERSION / package version：`2.5.3`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -132,6 +132,14 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 - legacy 預備區格寬等於場地欄寬（`min(預備區數, 場數)` 等分），多出的預備區和休息區一起往右滑。scroll-snap 沿用既有設定（Safari 11 以上支援）。
 - 已移除 legacy 的特殊處理：`activeNextCount`、`setNextCount` 的「暫不支援」提示、`setCourtMode` 的固定數量、`renderNextCountControls` 的隱藏、integrated-admin 的指標。
 - 測試：ipad-visual-test 的 `runLegacyFiveNextCase`（classic 與新版主控台，iOS 12 UA）。只做過 UA 模擬，需要舊 iPad 實機驗收。
+
+2.5.3 自動排場拆組（使用者要求：12 人不要固定 4 人一組，希望每個組合都打到）：
+- 原因：下場的 4 人整組填進空出的預備區，分組永遠不變。
+- `performCourtDown` 用 `state.playedTogether` 記錄兩兩同場次數；「今日重新開始」清空。
+- 只有一組滿 4 人在等時：等待 3 人＋剛下場 1 人上場（最多連打 2 場），讓出的人下一輪一定上。
+- 還有其他組在等時：預備 1 照常上場，只混合最後一組和剛下場的人，不會連打。
+- 前面的預備組缺人、或後面沒有空的預備組時，維持原本遞補。
+- 測試：tools/rotation-test.js（已加入 npm test）。待實機驗收。
 
 Pending：
 - 最新資訊卡布局待使用者手機 / iPad 實機驗收。

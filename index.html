@@ -995,7 +995,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.5.2';
+  const APP_VERSION = '2.5.3';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -2323,6 +2323,7 @@
       return false;
     }
     players.forEach(p => { p.games = (Number(p.games)||0)+1; p.updatedAt=nowIso(); });
+    recordPlayedTogether(players);
     if(state.settings.autoArrangeMode){
       await autoArrangeCourtDown(courtZone, players);
     }else{
@@ -2426,10 +2427,83 @@
     courtRemoteTick();
   }
 
+  // 自動拆組：記錄誰和誰同場過，下場時把最後一組預備球員和剛下場的人混合，優先湊沒同場過的人。
+  function pairKey(a, b){ return a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; }
+  function recordPlayedTogether(players){
+    if(!state.playedTogether || typeof state.playedTogether !== 'object') state.playedTogether = {};
+    players.forEach(function(a, i){
+      a.rotationHeld = false;
+      players.slice(i + 1).forEach(function(b){
+        const key = pairKey(a, b);
+        state.playedTogether[key] = (Number(state.playedTogether[key]) || 0) + 1;
+      });
+    });
+  }
+  // 從等待的一組和剛下場的人選出先上的 4 人；已讓過一次的人必須先上。
+  // onCourtNow：選出的人立刻上場，因此最多 1 人連打，且不會連打第三場。
+  function pickMixedGroup(waiting, finished, onCourtNow){
+    const pool = waiting.concat(finished);
+    const together = state.playedTogether || {};
+    const maxFinished = waiting.length < 4 ? 4 - waiting.length : (onCourtNow ? 1 : 2);
+    let best = null;
+    let bestCost = Infinity;
+    function visit(start, picked){
+      if(picked.length < 4){
+        for(let i=start;i<pool.length;i+=1) visit(i + 1, picked.concat(pool[i]));
+        return;
+      }
+      const fresh = picked.filter(p => finished.includes(p));
+      if(fresh.length > maxFinished) return;
+      if(onCourtNow && fresh.some(p => p.rotationStayed)) return;
+      if(waiting.some(p => p.rotationHeld && !picked.includes(p))) return;
+      let cost = Math.random() * 0.01;
+      picked.forEach(function(a, i){
+        cost += (Number(a.games) || 0) * 0.5;
+        picked.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += n * n; });
+      });
+      if(cost < bestCost){ bestCost = cost; best = picked; }
+    }
+    visit(0, []);
+    return best;
+  }
+  // 重排 zone：留下的人位置不變，其他入選者補進空格；沒入選的等待者標記為已讓一次。
+  function applyMixedGroup(zone, waiting, finished, onCourtNow){
+    const picked = pickMixedGroup(waiting, finished, onCourtNow);
+    if(!picked) return finished;
+    const held = waiting.filter(p => !picked.includes(p));
+    held.forEach(p => { p.zone = 'rest'; p.slot = null; p.rotationHeld = true; p.updatedAt = nowIso(); });
+    const joined = picked.filter(p => finished.includes(p));
+    const slots = emptySlots([zone]);
+    joined.forEach((p, i) => { p.zone = slots[i].zone; p.slot = slots[i].slot; p.updatedAt = nowIso(); });
+    finished.forEach(p => { p.rotationStayed = onCourtNow && joined.includes(p); });
+    return held.concat(finished.filter(p => !joined.includes(p)));
+  }
+  // 最後一組等待者；前面的組有缺人時（手動排法）回傳 null，不拆組。
+  function lastWaitingZone(){
+    const nexts = activeNexts();
+    let last = nexts.length - 1;
+    while(last >= 0 && !zonePlayers(nexts[last]).length) last -= 1;
+    if(last < 0 || nexts.slice(0, last).some(zone => zonePlayers(zone).length < 4)) return null;
+    return nexts[last];
+  }
+
   async function autoArrangeCourtDown(courtZone, players){
     players.forEach(p => { p.zone='rest'; p.slot=null; p.updatedAt=nowIso(); });
-    await autoNextUpToCourt('next1', courtZone, true);
-    const sorted = shuffleTiesByGames(players);
+    let queue = players;
+    const onlyWaiting = lastWaitingZone() === 'next1' ? zonePlayers('next1') : [];
+    const mixNow = onlyWaiting.length === 4;
+    if(mixNow) queue = applyMixedGroup('next1', onlyWaiting, players, true);
+    else players.forEach(p => { p.rotationStayed = false; });
+    const wentUp = await autoNextUpToCourt('next1', courtZone, true);
+    const zone = !mixNow && wentUp ? lastWaitingZone() : null;
+    if(zone){
+      const waiting = zonePlayers(zone);
+      const nexts = activeNexts();
+      const hasRoom = waiting.length + players.length <= 4 || nexts.indexOf(zone) < nexts.length - 1;
+      if(hasRoom) queue = applyMixedGroup(zone, waiting, players, false);
+    }
+    const joinedNames = players.filter(p => !queue.includes(p)).map(p => p.name);
+    const sorted = shuffleTiesByGames(queue);
     const nextSlots = emptySlots(activeNexts());
     const placed = [];
     const overflow = [];
@@ -2446,7 +2520,7 @@
       }
       p.updatedAt = nowIso();
     });
-    logAction('autoCourtDown',courtZone,sorted.map(p=>p.name),`下場 +1，排入 Next：${placed.join('、') || '無'}${overflow.length ? '；回休息區：' + overflow.join('、') : ''}`);
+    logAction('autoCourtDown',courtZone,players.map(p=>p.name),`下場 +1${joinedNames.length ? '；拆組先上：' + joinedNames.join('、') : ''}，排入 Next：${placed.join('、') || '無'}${overflow.length ? '；回休息區：' + overflow.join('、') : ''}`);
     if(overflow.length){
       await alertDialog('Next 空位不足', 'Next 空位不足，已依規則能放幾個放幾個，剩下回休息區。', `<div class="backup-summary">回休息區：${overflow.map(escapeHtml).join('、')}</div>`);
     }
@@ -2870,7 +2944,8 @@
   async function resetToday(){
     const ok = await confirmDialog('今日重新開始','所有人會回到休息區，場次歸零，Court / Next 清空。是否繼續？','');
     if(!ok) return;
-    activePlayers().forEach(p => { p.zone='rest'; p.slot=null; p.games=0; p.updatedAt=nowIso(); });
+    activePlayers().forEach(p => { p.zone='rest'; p.slot=null; p.games=0; p.rotationHeld=false; p.rotationStayed=false; p.updatedAt=nowIso(); });
+    state.playedTogether = {};
     setSelectedPlayer(null);
     state.settings.lastCallPlayers = [];
     state.settings.lastCallCourt = null;
@@ -5608,10 +5683,10 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.2';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.2';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.3';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.3';document.head.appendChild(style);document.head.appendChild(themeStyle);
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.2';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.3';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
