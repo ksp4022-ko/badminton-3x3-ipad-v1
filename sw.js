@@ -1,4 +1,4 @@
-const CACHE_NAME = 'badminton-3x3-ipad-v1-v2.5.3-cache-20261228';
+const CACHE_NAME = 'badminton-3x3-ipad-v1-v2.5.4-cache-20261228';
 const CACHE_PREFIX = 'badminton-3x3-ipad-v1-';
 const ASSETS = [
   './',
@@ -24,11 +24,14 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   // Remote court-down status must always come from the network.
   if (event.request.url.indexOf('/api/court-remote/') >= 0) return;
+  // Version checks must bypass every cache and must not be stored.
+  if (event.request.url.indexOf('update-check=') >= 0) return;
   const accept = event.request.headers.get('accept') || '';
   const isHtml = event.request.mode === 'navigate' || accept.indexOf('text/html') >= 0;
   if (isHtml) {
     event.respondWith(
-      fetch(event.request).then((response) => {
+      // GitHub Pages sends max-age=600; revalidate so a reopened app gets the new page.
+      fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((response) => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         return response;

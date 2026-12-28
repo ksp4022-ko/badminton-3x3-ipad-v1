@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.5.3`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組）。
+- 目前 APP_VERSION / package version：`2.5.4`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -140,6 +140,11 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 - 還有其他組在等時：預備 1 照常上場，只混合最後一組和剛下場的人，不會連打。
 - 前面的預備組缺人、或後面沒有空的預備組時，維持原本遞補。
 - 測試：tools/rotation-test.js（已加入 npm test）。待實機驗收。
+
+2.5.4 檢查更新（使用者要求：iPad PWA 刷不出新版）：
+- 設定 > 資料工具「檢查更新」：抓網站上的 APP_VERSION 比對，有新版且使用者確認後，清網頁快取並重新載入；不動 localStorage 與音源。
+- sw.js：版本檢查不進快取；網頁改為每次向伺服器確認（原本受 max-age=600 影響）。
+- 測試：tools/update-check-test.js（已加入 npm test）。待實機驗收。
 
 Pending：
 - 最新資訊卡布局待使用者手機 / iPad 實機驗收。

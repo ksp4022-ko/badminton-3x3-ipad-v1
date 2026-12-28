@@ -959,6 +959,7 @@
                 <button id="exportBackupBtn">複製名單</button>
                 <button id="importBackupBtn">貼上名單</button>
                 <button id="exportLogBtn">匯出 CSV</button>
+                <button id="checkUpdateBtn">檢查更新</button>
               </div>
               <div class="admin-button-row single danger-row">
                 <button class="danger" id="clearAllBtn">清空全部</button>
@@ -995,7 +996,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.5.3';
+  const APP_VERSION = '2.5.4';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -5486,6 +5487,7 @@
     tap('nextCountMaxBtn', () => setNextCount(Number(dataAttr($('nextCountMaxBtn'), 'next-count-value'))));
     tap('saveCourtLabelsBtn', saveCourtLabels);
     tap('exportBackupBtn', exportJson);
+    tap('checkUpdateBtn', checkForUpdate);
     tap('exportLogBtn', exportLogCsv);
     tap('importBackupBtn', showImportPasteDialog);
     $('importFileInput').addEventListener('change', function(e){ handleImportFile(e.target.files && e.target.files[0] ? e.target.files[0] : null); });
@@ -5534,6 +5536,44 @@
       scheduleStableBoardNameFit();
       setTimeout(applyPortraitAdminModeRoute, 80);
     });
+  }
+
+  function isNewerVersion(remote, local){
+    const a = remote.split('.').map(Number);
+    const b = local.split('.').map(Number);
+    for(let i=0;i<3;i+=1) if((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    return false;
+  }
+  // 主畫面 App 沒有重新整理鍵：直接向網站比對版本，有新版就清掉網頁快取並重新載入（不動 localStorage / 音源）。
+  async function checkForUpdate(){
+    const btn = $('checkUpdateBtn');
+    if(btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '檢查中…';
+    let remote = '';
+    try{
+      const res = await Promise.race([
+        fetch('./index.html?update-check=' + Date.now(), { cache:'no-store' }),
+        new Promise(function(resolve, reject){ setTimeout(function(){ reject(new Error('timeout')); }, 15000); })
+      ]);
+      const match = res.ok ? (await res.text()).match(/const APP_VERSION = '(\d+\.\d+\.\d+)'/) : null;
+      remote = match ? match[1] : '';
+    }catch(err){ console.warn(err); }
+    btn.disabled = false;
+    btn.textContent = '檢查更新';
+    if(!remote){ await alertDialog('無法檢查更新', '請確認 iPad 已連上網路，再試一次。'); return; }
+    if(!isNewerVersion(remote, APP_VERSION)){ await alertDialog('已是最新版', '目前版本 v' + APP_VERSION); return; }
+    if(!(await confirmDialog('有新版本 v' + remote, '目前是 v' + APP_VERSION + '。更新會重新載入畫面，球員、場次和排場位置都會保留。', '', '立即更新'))) return;
+    saveState();
+    try{
+      if(window.caches){
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key => key.indexOf('badminton-3x3-ipad-v1-') === 0).map(key => caches.delete(key)));
+      }
+    }catch(err){ console.warn(err); }
+    const params = new URLSearchParams(location.search);
+    params.set('updated', remote);
+    location.replace(location.pathname + '?' + params.toString());
   }
 
   function registerServiceWorker(){
@@ -5683,10 +5723,10 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.3';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.3';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.4';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.4';document.head.appendChild(style);document.head.appendChild(themeStyle);
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.3';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.4';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
