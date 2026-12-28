@@ -8,6 +8,9 @@ const UAS = {
   modern: 'Mozilla/5.0 (iPad; CPU OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1'
 };
 const CASES = [
+  { total: 9, courts: 2, nexts: 2, minPairs: 0.7, maxStay: 3, maxWait: 1, maxStreak: 5 },
+  { total: 10, courts: 2, nexts: 2, minPairs: 0.8, maxStay: 2, maxWait: 1, maxStreak: 4 },
+  { total: 11, courts: 2, nexts: 2, minPairs: 0.7, maxStay: 1, maxWait: 1, maxStreak: 2 },
   { total: 12, courts: 2, nexts: 2, minPairs: 0.85, maxStay: 1, maxWait: 2 },
   { total: 14, courts: 2, nexts: 2, minPairs: 0.6, maxStay: 0, maxWait: 3 },
   { total: 16, courts: 2, nexts: 3, minPairs: 0.65, maxStay: 0, maxWait: 3 },
@@ -71,6 +74,7 @@ async function run(browser, device, c) {
       await api.nextUp('next1');
       out.manual = at('court1').sort().join() === group;
     }
+    if (c.total - c.courts * 4 < 4) out.fillSlots = document.querySelectorAll('.slot.await-finisher').length;
     const reset = api.resetToday();
     (document.getElementById('modalOkBtn').__tapHandler || function(){ document.getElementById('modalOkBtn').click(); })(new Event('click', { cancelable: true }));
     await reset;
@@ -84,9 +88,10 @@ async function run(browser, device, c) {
   assert.deepEqual(r.bumped, [], label + ' nobody shown in next1 may be bumped');
   assert.equal(r.splits, c.total - c.courts * 4 === 4 ? 23 : 0, label + ' reserved lineup');
   assert(r.pairs >= c.minPairs, label + ' pair coverage');
-  assert(r.maxStay <= c.maxStay && r.maxStreak <= 1, label + ' back-to-back');
+  assert(r.maxStay <= c.maxStay && r.maxStreak <= (c.maxStreak || 1), label + ' back-to-back');
   assert(r.maxWait <= c.maxWait, label + ' wait');
   assert(r.gap <= 4, label + ' games gap');
+  if (c.total - c.courts * 4 < 4) assert.equal(r.fillSlots, 4 - (c.total - c.courts * 4), label + ' open slots labelled');
   if (r.splits) { assert(r.manual, label + ' manual next up'); assert.equal(r.label, '"等下場補 1 人"', label); }
   assert(r.cleared, label + ' reset clears history');
   await context.close();
