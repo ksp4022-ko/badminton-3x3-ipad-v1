@@ -303,6 +303,13 @@
     .orientation-hint{position:fixed;left:50%;top:calc(14px + var(--safe-top));transform:translateX(-50%);z-index:80;display:none;max-width:min(520px,calc(100vw - 28px));padding:12px 16px;border-radius:18px;background:rgba(15,23,42,.9);color:#fff;text-align:center;font-size:17px;font-weight:900;line-height:1.35;box-shadow:0 12px 28px rgba(15,23,42,.28);pointer-events:none;}
     .orientation-hint.show{display:block;}
     .file-input{display:none}
+    .data-grid .wide{grid-column:1 / -1;}
+    .match-history{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .match-history h4{margin:14px 0 6px;font-size:17px;}
+    .match-history h4:first-child{margin-top:0;}
+    .match-history-row{display:flex;align-items:baseline;padding:6px 0;border-top:1px solid rgba(148,163,184,.35);}
+    .match-history-row span:first-child{flex:0 0 118px;font-size:14px;}
+    .match-history-row span:last-child{flex:1;min-width:0;}
     .backup-summary{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px;margin-top:8px;font-weight:800;line-height:1.55;color:#334155;}
     @media (max-width:900px) and (orientation:landscape){
       .app-shell{padding:6px 8px calc(10px + var(--safe-bottom));}
@@ -958,6 +965,7 @@
               <h3><button class="admin-collapse-head" data-collapse-target="adminDataBody" type="button">系統與資料</button></h3>
               <div class="admin-collapse-body" id="adminDataBody">
               <div class="admin-button-row data-grid">
+                <button id="matchHistoryBtn" class="wide">查看對戰組合</button>
                 <button id="exportBackupBtn">複製名單</button>
                 <button id="importBackupBtn">貼上名單</button>
                 <button id="exportLogBtn">匯出 CSV</button>
@@ -5542,6 +5550,7 @@
     tap('saveCourtLabelsBtn', saveCourtLabels);
     tap('exportBackupBtn', exportJson);
     tap('checkUpdateBtn', checkForUpdate);
+    tap('matchHistoryBtn', showMatchHistory);
     tap('exportLogBtn', exportLogCsv);
     tap('importBackupBtn', showImportPasteDialog);
     $('importFileInput').addEventListener('change', function(e){ handleImportFile(e.target.files && e.target.files[0] ? e.target.files[0] : null); });
@@ -5590,6 +5599,52 @@
       scheduleStableBoardNameFit();
       setTimeout(applyPortraitAdminModeRoute, 80);
     });
+  }
+
+  // 本次對戰紀錄：從上次「今日重新開始」之後的下場紀錄整理，改名後以新名字顯示。
+  function currentMatches(){
+    let matches = [];
+    state.gameLog.forEach(function(log){
+      if(log.action === 'resetToday') matches = [];
+      else if((log.action === 'courtDown' || log.action === 'autoCourtDown') && (log.players || []).length) matches.push({ time:log.time, zone:log.zone, names:log.players.slice() });
+      else if(log.action === 'renamePlayer'){
+        const parts = String(log.note || '').split(' → ');
+        if(parts.length === 2) matches.forEach(function(m){ m.names = m.names.map(name => name === parts[0] ? parts[1] : name); });
+      }
+    });
+    return matches;
+  }
+  function matchTimeText(time, withDate){
+    const d = new Date(time);
+    if(isNaN(d.getTime())) return '';
+    const two = n => String(n).padStart(2, '0');
+    return (withDate ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' : '') + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  function matchHistoryHtml(){
+    const matches = currentMatches();
+    const names = activePlayers().map(p => p.name);
+    const met = {};
+    const key = (a, b) => JSON.stringify([a, b].sort());
+    matches.forEach(m => m.names.forEach((a, i) => m.names.slice(i + 1).forEach(b => { met[key(a, b)] = true; })));
+    const row = (label, text) => `<div class="match-history-row"><span>${escapeHtml(label)}</span><span>${escapeHtml(text)}</span></div>`;
+    const playing = activeCourts().filter(zone => zonePlayers(zone).length)
+      .map(zone => row(zoneLabel(zone), zonePlayers(zone).map(p => p.name).join('、'))).join('');
+    let metCount = 0;
+    const missing = names.map(function(name){
+      const rest = names.filter(other => other !== name && !met[key(name, other)]);
+      metCount += names.length - 1 - rest.length;
+      return row(name, rest.length ? rest.join('、') : '✓ 全部都同場過');
+    }).join('');
+    const withDate = matches.some(m => new Date(m.time).toDateString() !== new Date().toDateString());
+    const played = matches.map((m, i) => row(`${i + 1}. ${zoneLabel(m.zone)} ${matchTimeText(m.time, withDate)}`, m.names.join('、'))).reverse().join('');
+    return `<div class="backup-summary match-history">
+      ${playing ? '<h4>進行中</h4>' + playing : ''}
+      <h4>已打完 ${matches.length} 場（新到舊）</h4>${played || '還沒有下場紀錄'}
+      ${names.length > 1 ? `<h4>還沒同場過的人（兩兩組合已完成 ${metCount / 2}/${names.length * (names.length - 1) / 2}）</h4>${missing}` : ''}
+    </div>`;
+  }
+  async function showMatchHistory(){
+    await alertDialog('本次對戰組合', '從上次「今日重新開始」起計算，下場後才列入。', matchHistoryHtml());
   }
 
   function isNewerVersion(remote, local){

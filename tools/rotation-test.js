@@ -120,6 +120,23 @@ async function runModes(browser, device) {
   await page.reload();
   await page.waitForFunction(() => window.StatusAdmin && document.getElementById('statusArrangeMode'));
   assert.deepEqual(await mode(), [false, true, true], device + ' rotate persists');
+  // 對戰組合：6 場自動排場 + 1 場輪換拆組，改名後顯示新名字，重新開始後清空。
+  const history = await page.evaluate(() => {
+    const api = window.__badmintonIpadV1, st = api.getState();
+    st.gameLog.push({ action: 'renamePlayer', zone: 'rest', players: ['<b>新'], note: 'P0 → <b>新' });
+    st.players.find((p) => p.id === 'p0').name = '<b>新';
+    api.setState(st);
+    document.getElementById('matchHistoryBtn').__tapHandler(new Event('click', { cancelable: true }));
+    const box = document.querySelector('#modalExtra .match-history'), text = box.textContent;
+    const out = { text, title: document.getElementById('modalTitle').textContent, rows: box.querySelectorAll('.match-history-row').length, bold: box.querySelectorAll('b').length, height: document.querySelector('.modal-card').getBoundingClientRect().height };
+    document.getElementById('modalOkBtn').__tapHandler(new Event('click', { cancelable: true }));
+    return out;
+  });
+  assert.equal(history.title, '本次對戰組合');
+  assert(history.text.includes('已打完 7 場') && history.text.includes('已完成 18/66') && history.text.includes('<b>新') && !/P0(?!\d)/.test(history.text), device + ' history ' + history.text);
+  assert.equal(history.rows, 2 + 7 + 12);
+  assert.equal(history.bold, 0, 'names are escaped');
+  assert(history.height <= 638, 'history dialog fits the screen');
   await pick('auto');
   assert.deepEqual(await mode(), [false, true, false], device + ' auto');
   assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().players.filter((p) => p.zone === 'next1').length), 4, device + ' leaving rotate refills next1');
