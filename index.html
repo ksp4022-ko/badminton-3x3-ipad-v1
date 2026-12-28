@@ -167,6 +167,9 @@
     .slot-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0;}
     .slot{border:2px dashed #94a3b8;border-radius:16px;background:#f8fafc;min-height:54px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
     .slot.empty::after{content:"點此放入";color:#94a3b8;font-weight:900;font-size:clamp(14px,1.5vw,20px)}
+    .manual-group-pill{background:#b45309;color:#fff;border-radius:999px;padding:2px 12px;font-size:16px;line-height:1.35;font-weight:900;white-space:nowrap;}
+    html.legacyIpadLandscape .manual-group-pill{padding:5px 14px;font-size:20px;}
+    html body .zone-card.manual-group{border-color:#b45309;box-shadow:0 0 0 3px #b45309 inset;}
     .slot.empty.await-finisher::after{content:"等下場補 1 人";}
     .zone-action{display:none;}
     .player-chip{position:relative;width:100%;height:100%;min-height:54px;border-radius:15px;border:3px solid rgba(255,255,255,.95);box-shadow:0 4px 10px rgba(15,23,42,.18);display:flex;align-items:center;justify-content:center;padding:8px 8px 6px;overflow:hidden;color:#0f172a;user-select:none;cursor:pointer;}
@@ -1514,7 +1517,7 @@
     if(!canRegroupNext()){ showToast('至少兩組有人，且一組有兩人以上才能重組'); return false; }
     const groups = nextRegroupGroups();
     const players = [].concat.apply([],groups);
-    const original = players.map(function(p){ return {id:p.id,zone:p.zone,slot:p.slot}; });
+    const original = players.map(function(p){ return {id:p.id,zone:p.zone,slot:p.slot,manualGroup:p.manualGroup===true}; });
     function combinations(list){
       let offset = 0;
       return groups.map(function(group){
@@ -1541,7 +1544,7 @@
       const b=groups.slice(0,second).reduce(function(sum,g){return sum+g.length;},0);
       const tmp=shuffled[a];shuffled[a]=shuffled[b];shuffled[b]=tmp;
     }
-    shuffled.forEach(function(p,index){ p.zone=original[index].zone;p.slot=original[index].slot; });
+    shuffled.forEach(function(p,index){ p.zone=original[index].zone;p.slot=original[index].slot;delete p.manualGroup; });
     nextRegroupUndo={original:original,fingerprint:regroupBoardFingerprint()};
     logAction('regroupNext','next',shuffled.map(function(p){return p.name;}),'預備區重組');
     saveState();render();showToast('預備區已重組');return true;
@@ -1553,7 +1556,7 @@
     }
     const original=nextRegroupUndo.original;
     nextRegroupUndo=null;
-    original.forEach(function(item){const p=state.players.find(function(player){return player.id===item.id;});if(p){p.zone=item.zone;p.slot=item.slot;}});
+    original.forEach(function(item){const p=state.players.find(function(player){return player.id===item.id;});if(p){p.zone=item.zone;p.slot=item.slot;if(item.manualGroup)p.manualGroup=true;else delete p.manualGroup;}});
     saveState();render();showToast('已復原預備區重組');return true;
   }
   function normalizeCourtLabel(value, fallback){
@@ -1936,6 +1939,7 @@
     const useMarquee = isCallTarget && state.settings.callEffectMarquee !== false;
     const displayLabel = isCourt ? courtLabel(zone) : zoneLabel(zone);
     const title = useMarquee ? escapeHtml(displayLabel) + ' >>> 請上場…' : escapeHtml(displayLabel);
+    const manual = isManualGroup(zone);
     const awaitClass = zone === 'next1' && rotateModeOn() && (isReservedLineup() || isShortLineup()) ? ' await-finisher' : '';
     const slots = SLOTS.map(slot => {
       const p = occupant(zone, slot);
@@ -1950,8 +1954,8 @@
       : '';
     const titleHtml = useMarquee
       ? `<div class="call-marquee"><span>${title}</span></div>`
-      : `<div class="zone-title">${title}</div>${isCourt ? '<div class="court-down-pill">下場 <span class="arrow">↓</span></div>' : '<div></div>'}`;
-    return `<div class="zone-card${highlightClass}" data-zone-card="${zone}"><button class="zone-head ${actionClass}" ${actionData} type="button">${titleHtml}<div class="zone-count">${players.length}/4</div></button><div class="slot-grid">${slots}</div></div>`;
+      : `<div class="zone-title">${title}</div>${isCourt ? '<div class="court-down-pill">下場 <span class="arrow">↓</span></div>' : manual ? '<div class="manual-group-pill">手動・不拆</div>' : '<div></div>'}`;
+    return `<div class="zone-card${highlightClass}${manual ? ' manual-group' : ''}" data-zone-card="${zone}"><button class="zone-head ${actionClass}" ${actionData} type="button">${titleHtml}<div class="zone-count">${players.length}/4</div></button><div class="slot-grid">${slots}</div></div>`;
   }
 
   function renderRestBoardCard(minWidth){
@@ -2282,6 +2286,7 @@
     if(targetZone === 'rest'){
       p.zone = 'rest';
       p.slot = null;
+      p.manualGroup = false;
       p.updatedAt = nowIso();
       logAction('moveToRest','rest',[p.name],`${zoneLabel(oldZone)} → 休息區`);
       saveState();
@@ -2299,6 +2304,7 @@
     p.zone = targetZone;
     p.slot = targetSlot;
     p.updatedAt = nowIso();
+    if(oldZone !== targetZone) lockManualGroups(target && target.id !== p.id ? [targetZone, oldZone] : [targetZone]);
     logAction('movePlayer',targetZone,[p.name],`${zoneLabel(oldZone)} → ${zoneLabel(targetZone)} #${targetSlot}`);
     saveState();
     return true;
@@ -2444,9 +2450,22 @@
 
   // 排場模式：自由暢打 / 自動排場（整組遞補）/ 輪換拆組（autoArrangeMode + rotateGroups）。
   function rotateModeOn(){ return !!state.settings.autoArrangeMode && state.settings.rotateGroups === true; }
+  // 手動排過的預備組：標記「手動・不拆」，輪換拆組時保持同組，上場後解除。
+  function lockManualGroups(zones){
+    if(!rotateModeOn()) return;
+    zones.filter(zone => NEXTS.includes(zone)).forEach(zone => zonePlayers(zone).forEach(p => { p.manualGroup = true; }));
+    activePlayers().forEach(p => { if(!NEXTS.includes(p.zone)) p.manualGroup = false; });
+  }
+  function isManualGroup(zone){
+    if(!rotateModeOn() || !NEXTS.includes(zone)) return false;
+    const group = zonePlayers(zone);
+    return group.length >= 2 && group.some(p => p.manualGroup === true);
+  }
+  function clearManualGroups(){ activePlayers().forEach(p => { p.manualGroup = false; }); }
   function setArrangeMode(mode){
     // 離開輪換拆組時，把預留的空格補滿，避免預備 1 只剩 3 人。
     if(mode !== 'rotate' && rotateModeOn() && isReservedLineup()) topUpNext1();
+    if(mode !== 'rotate') clearManualGroups();
     state.settings.freePlayMode = mode === 'free';
     state.settings.autoArrangeMode = mode !== 'free';
     state.settings.rotateGroups = mode === 'rotate';
@@ -2488,7 +2507,7 @@
   // 等待的人不到 4 人（例如 9～11 人 2 面場）：全部上場，不足的由剛下場的人補滿。
   function shortWaiting(){
     const waiting = [].concat.apply([], activeNexts().map(zonePlayers));
-    return waiting.length && waiting.length < 4 ? waiting : null;
+    return waiting.length && waiting.length < 4 && !activeNexts().slice(1).some(isManualGroup) ? waiting : null;
   }
   function isShortLineup(){ return !!shortWaiting() && zonePlayers('next1').length > 0 && !firstEmptyCourt(); }
   // 補滿時連打越多扣分越重，已連打 5 場以上的人盡量先休息；其餘看同場紀錄與場次。
@@ -2505,14 +2524,14 @@
   function reserveNextLineup(mustGo){
     const waiting = [].concat.apply([], activeNexts().map(zonePlayers));
     if(waiting.length !== 4 || firstEmptyCourt()) return;
-    const later = cheapestBy(waiting.filter(p => p !== mustGo && !p.rotationHeld), p => groupCost(waiting.filter(other => other !== p)));
+    const later = cheapestBy(waiting.filter(p => p !== mustGo && !p.rotationHeld && !p.manualGroup), p => groupCost(waiting.filter(other => other !== p)));
     if(!later) return;
     waiting.filter(p => p !== later).forEach((p, i) => { p.zone = 'next1'; p.slot = i + 1; p.updatedAt = nowIso(); });
     later.zone = 'next2'; later.slot = 1; later.updatedAt = nowIso();
   }
   // 預備 1 只有 3 人時，由預備 2 第一位補上。
-  function topUpNext1(){
-    const later = zonePlayers('next1').length === 3 ? zonePlayers('next2')[0] : null;
+  function topUpNext1(fromHeadTap){
+    const later = zonePlayers('next1').length === 3 && (!isManualGroup('next2') || isReservedLineup() || fromHeadTap) ? zonePlayers('next2')[0] : null;
     if(!later) return;
     const slot = emptySlots(['next1'])[0];
     later.zone = slot.zone; later.slot = slot.slot; later.updatedAt = nowIso();
@@ -2567,20 +2586,25 @@
     if(short) short.forEach((p, i) => { p.zone = 'next1'; p.slot = i + 1; p.updatedAt = nowIso(); });
     // 4 人在等時補 1 人，剛連打過的人不能再補。
     const joiner = reserved ? cheapestBy(players.filter(p => !p.rotationStayed), p => groupCost(zonePlayers('next1').concat(p))) : null;
-    const joiners = short ? pickFillers(short, players) : (joiner ? [joiner] : []);
+    if(rotate && !short && !joiner) topUpNext1();
+    const first = zonePlayers('next1');
+    // 預備 1 不滿 4 人（手動排的組）也由剛下場的人補滿。
+    const joiners = joiner ? [joiner] : (rotate && first.length && first.length < 4 ? pickFillers(first, players) : []);
     players.forEach(p => { p.rotationStayed = joiners.includes(p) ? (Number(p.rotationStayed) || 0) + 1 : 0; });
     if(joiners.length){
       const slots = emptySlots(['next1']);
       joiners.forEach((p, i) => { p.zone = slots[i].zone; p.slot = slots[i].slot; });
       queue = players.filter(p => !joiners.includes(p));
-    }else if(rotate) topUpNext1();
+    }
     const wentUp = await autoNextUpToCourt('next1', courtZone, true);
+    // 只剩 1 人的手動組不算一組，解除標記。
+    activeNexts().forEach(function(next){ const group = zonePlayers(next); if(group.length === 1) group[0].manualGroup = false; });
     const zone = rotate && !reserved && !short && wentUp ? lastWaitingZone() : null;
     if(zone){
       const waiting = zonePlayers(zone);
       const nexts = activeNexts();
-      const hasRoom = waiting.length + players.length <= 4 || nexts.indexOf(zone) < nexts.length - 1;
-      if(hasRoom) queue = applyMixedGroup(zone, waiting, players);
+      const hasRoom = queue.length && waiting.length + queue.length <= 4 || nexts.indexOf(zone) < nexts.length - 1;
+      if(hasRoom && !(waiting.length === 4 && isManualGroup(zone))) queue = applyMixedGroup(zone, waiting, queue);
     }
     const joinedNames = players.filter(p => !queue.includes(p)).map(p => p.name);
     const sorted = shuffleTiesByGames(queue);
@@ -2891,7 +2915,7 @@
     const court = firstEmptyCourt();
     if(!court){ await alertDialog('目前沒有空球場', '沒有完全空的 Court，所有位置不動。'); return; }
     if(state.settings.autoArrangeMode){
-      if(nextZone === 'next1' && rotateModeOn()) topUpNext1();
+      if(nextZone === 'next1' && rotateModeOn()) topUpNext1(true);
       await autoNextUpToCourt(nextZone, court, false);
       saveState();
       render();
@@ -2920,7 +2944,7 @@
     if(!(await confirmPartialNextUp(nextZone, players.length))) return false;
     const sorted = players.sort((a,b)=>(a.slot||99)-(b.slot||99));
     const entryAnimation = fromCourtDown ? prepareCourtEntryAnimation(nextZone, court) : null;
-    sorted.forEach((p,i) => { p.zone = court; p.slot = i+1; p.updatedAt = nowIso(); });
+    sorted.forEach((p,i) => { p.manualGroup = false; p.zone = court; p.slot = i+1; p.updatedAt = nowIso(); });
     const names = sorted.map(p=>p.name);
     state.settings.lastCallPlayers = names;
     state.settings.lastCallCourt = court;
@@ -3026,7 +3050,7 @@
   async function resetToday(){
     const ok = await confirmDialog('今日重新開始','所有人會回到休息區，場次歸零，Court / Next 清空。是否繼續？','');
     if(!ok) return;
-    activePlayers().forEach(p => { p.zone='rest'; p.slot=null; p.games=0; p.rotationHeld=false; p.rotationStayed=false; p.updatedAt=nowIso(); });
+    activePlayers().forEach(p => { p.zone='rest'; p.slot=null; p.games=0; p.rotationHeld=false; p.rotationStayed=false; p.manualGroup=false; p.updatedAt=nowIso(); });
     state.playedTogether = {};
     setSelectedPlayer(null);
     state.settings.lastCallPlayers = [];
@@ -5757,6 +5781,8 @@
       handleBoardInteraction:handleBoardInteraction,
       courtDown:courtDown,
       nextUp:nextUp,
+      movePlayer:movePlayer,
+      regroupNextPlayers:regroupNextPlayers,
       setCourtMode:setCourtMode,
       setNextCount:setNextCount,
       resetToday:resetToday,

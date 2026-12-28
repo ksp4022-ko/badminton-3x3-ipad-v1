@@ -152,9 +152,86 @@ async function runModes(browser, device) {
   console.log('PASS ' + device + ' arrange modes');
 }
 
+// 手動排過的預備組：標註、不拆、上場後解除；再以隨機手動操作檢查不變條件。
+async function runManual(browser, device) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 638 }, isMobile: true, hasTouch: true, userAgent: UAS[device] });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => window.__badmintonIpadV1);
+  const r = await page.evaluate(async () => {
+    const api = window.__badmintonIpadV1, out = { errors: [] };
+    const at = (z) => api.getState().players.filter((p) => p.zone === z).map((p) => p.id).sort();
+    const setup = (total) => {
+      const st = api.getState(), zones = ['court1', 'court2', 'next1', 'next2', 'next3', 'next4'];
+      Object.assign(st.settings, { courtCount: 2, nextCount2x2: 4, autoArrangeMode: true, rotateGroups: true });
+      st.playedTogether = {};
+      st.players = Array.from({ length: total }, (_, i) => ({ id: 'p' + i, name: 'P' + i, games: 0, color: '#bfdbfe', zone: zones[i >> 2], slot: i % 4 + 1, sortOrder: i, isActive: true }));
+      api.setState(st); api.render();
+    };
+    const down = async (court) => {
+      let done = false, prompts = -1; const d = api.courtDown(court).then(() => { done = true; });
+      while (!done) { if (document.getElementById('modalMask').classList.contains('show')) { prompts++; document.getElementById('modalOkBtn').__tapHandler(new Event('click', { cancelable: true })); } await new Promise((r) => setTimeout(r, 0)); }
+      return prompts;
+    };
+    const badges = () => Array.from(document.querySelectorAll('#nextRow .manual-group')).map((n) => n.getAttribute('data-zone-card') + ':' + n.querySelector('.manual-group-pill').textContent).join();
+    // 16 人：對調預備 1、2 的人，兩組都標註；預備 2 遞補後仍是同 4 人。
+    setup(16); out.before = badges();
+    api.movePlayer('p8', 'next2', 1); api.render(); out.swapped = badges();
+    const group = at('next2').join(); await down('court1');
+    out.kept = at('next1').join() === group; out.shifted = badges();
+    await down('court2'); out.wentUp = at('court2').join() === group; out.after = badges();
+    // 移回休息區、重組都會解除。
+    setup(16); api.movePlayer('p8', 'next2', 1); api.regroupNextPlayers(); out.regrouped = badges();
+    // 12 人、預備 1 手動只排 2 人、預備 2 排 2 人：由下場的人補滿，預備 2 的 2 人保持同組。
+    setup(12); api.movePlayer('p8', 'next2', 1); api.movePlayer('p9', 'next2', 2); const pair = at('next2');
+    out.pairPrompts = await down('court1'); out.pairFull = at('court1').length; out.pairKept = pair.every((id) => at('next1').includes(id));
+    // 隨機操作。
+    let locked = 0;
+    for (const total of [9, 10, 11, 12, 13, 14, 16, 17, 20]) {
+      setup(total);
+      for (let i = 0; i < 34; i++) {
+        const label = total + '#' + i, players = api.getState().players;
+        if (Math.random() < 0.6) {
+          const nexts = players.filter((p) => p.zone.startsWith('next'));
+          const p = nexts[Math.floor(Math.random() * nexts.length)], q = players[Math.floor(Math.random() * players.length)];
+          if (p && q.id !== p.id) api.movePlayer(p.id, q.zone, q.slot);
+          // 也移到預備區空格，產生不滿 4 人的手動組（預備 1 至少留 1 人）。
+          const from = at('next1').length > 1 ? 'next1' : 'next2', mover = at(from)[0];
+          const free = ['next2', 'next3'].filter((z) => at(z).length < 4 && at(z).length > 0)[0];
+          if (mover && free && free !== from && Math.random() < 0.5) {
+            const used = players.filter((x) => x.zone === free).map((x) => x.slot);
+            api.movePlayer(mover, free, [1, 2, 3, 4].find((n) => !used.includes(n)));
+          }
+        }
+        api.render();
+        const firm = at('next1'), court = 'court' + (i % 2 + 1);
+        const groups = ['next2', 'next3', 'next4'].filter((z) => document.querySelector('[data-zone-card="' + z + '"].manual-group')).map(at);
+        locked += groups.length;
+        const prompts = await down(court);
+        const zones = ['next1', 'next2', 'next3', 'next4'].map(at);
+        if (prompts) out.errors.push(label + ' prompt');
+        if (at(court).length !== 4) out.errors.push(label + ' court not full');
+        if (!firm.every((id) => at(court).includes(id))) out.errors.push(label + ' next1 bumped');
+        if (!groups.every((g) => zones.some((z) => g.every((id) => z.includes(id))))) out.errors.push(label + ' manual group split');
+        const now = api.getState().players;
+        if (now.some((p) => p.zone === 'rest') || new Set(now.map((p) => p.zone + p.slot)).size !== total) out.errors.push(label + ' seats');
+      }
+    }
+    out.locked = locked;
+    return out;
+  });
+  assert.deepEqual(r.errors, [], device + ' manual fuzz');
+  assert(r.locked > 20, 'fuzz exercised manual groups ' + r.locked);
+  assert.equal(r.before, ''); assert.equal(r.swapped, 'next1:手動・不拆,next2:手動・不拆');
+  assert(r.kept && r.wentUp, device + ' manual group stays together'); assert.equal(r.shifted, 'next1:手動・不拆'); assert.equal(r.after, ''); assert.equal(r.regrouped, '');
+  assert.deepEqual([r.pairPrompts, r.pairFull, r.pairKept], [0, 4, true], device + ' manual pairs');
+  await context.close();
+  console.log('PASS ' + device + ' manual groups (' + r.locked + ' locked)');
+}
+
 (async () => {
   const browser = await chromium.launch();
-  try { for (const device of Object.keys(UAS)) { await runModes(browser, device); for (const c of CASES) await run(browser, device, c); } }
+  try { for (const device of Object.keys(UAS)) { await runModes(browser, device); await runManual(browser, device); for (const c of CASES) await run(browser, device, c); } }
   finally { await browser.close(); }
   console.log('Rotation test passed.');
 })().catch((e) => { console.error(e); process.exit(1); });
