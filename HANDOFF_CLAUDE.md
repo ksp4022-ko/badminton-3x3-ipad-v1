@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.5.4`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新）。
+- 目前 APP_VERSION / package version：`2.5.5`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.5.5 預備區 1 不臨時換人）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -136,7 +136,7 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 2.5.3 自動排場拆組（使用者要求：12 人不要固定 4 人一組，希望每個組合都打到）：
 - 原因：下場的 4 人整組填進空出的預備區，分組永遠不變。
 - `performCourtDown` 用 `state.playedTogether` 記錄兩兩同場次數；「今日重新開始」清空。
-- 只有一組滿 4 人在等時：等待 3 人＋剛下場 1 人上場（最多連打 2 場），讓出的人下一輪一定上。
+- 只有 4 人在等時的做法已由 2.5.5 取代（見下方）。
 - 還有其他組在等時：預備 1 照常上場，只混合最後一組和剛下場的人，不會連打。
 - 前面的預備組缺人、或後面沒有空的預備組時，維持原本遞補。
 - 測試：tools/rotation-test.js（已加入 npm test）。待實機驗收。
@@ -145,6 +145,12 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 - 設定 > 資料工具「檢查更新」：抓網站上的 APP_VERSION 比對，有新版且使用者確認後，清網頁快取並重新載入；不動 localStorage 與音源。
 - sw.js：版本檢查不進快取；網頁改為每次向伺服器確認（原本受 max-age=600 影響）。
 - 測試：tools/update-check-test.js（已加入 npm test）。待實機驗收。
+
+2.5.5 預備區 1 不臨時換人（使用者要求）：
+- 只有 4 人在等且場地全滿：預備 1 放 3 人（確定上場）＋空格「等下場補 1 人」，預備 2 放多等一輪的 1 人（下一輪保證上場）。
+- 下場時由剛下場的 1 人補進空格（剛連打過的人不補）。預備 1 已滿 4 人時（剛填滿、手動排）整組照常上場。
+- 有空場時點預備 1，由預備 2 第一位補滿 4 人。
+- 測試：tools/rotation-test.js。待實機驗收。
 
 Pending：
 - 最新資訊卡布局待使用者手機 / iPad 實機驗收。

@@ -167,6 +167,7 @@
     .slot-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0;}
     .slot{border:2px dashed #94a3b8;border-radius:16px;background:#f8fafc;min-height:54px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
     .slot.empty::after{content:"點此放入";color:#94a3b8;font-weight:900;font-size:clamp(14px,1.5vw,20px)}
+    .slot.empty.await-finisher::after{content:"等下場補 1 人";}
     .zone-action{display:none;}
     .player-chip{position:relative;width:100%;height:100%;min-height:54px;border-radius:15px;border:3px solid rgba(255,255,255,.95);box-shadow:0 4px 10px rgba(15,23,42,.18);display:flex;align-items:center;justify-content:center;padding:8px 8px 6px;overflow:hidden;color:#0f172a;user-select:none;cursor:pointer;}
     .player-chip.selected{transform:scale(.96);border-color:#111827;box-shadow:inset 0 0 0 3px #fff,0 4px 12px rgba(15,23,42,.25);}
@@ -996,7 +997,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.5.4';
+  const APP_VERSION = '2.5.5';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1924,11 +1925,12 @@
     const useMarquee = isCallTarget && state.settings.callEffectMarquee !== false;
     const displayLabel = isCourt ? courtLabel(zone) : zoneLabel(zone);
     const title = useMarquee ? escapeHtml(displayLabel) + ' >>> 請上場…' : escapeHtml(displayLabel);
+    const awaitClass = zone === 'next1' && state.settings.autoArrangeMode && isReservedLineup() ? ' await-finisher' : '';
     const slots = SLOTS.map(slot => {
       const p = occupant(zone, slot);
       const content = p ? playerChipHtml(p) : '';
       const hiddenClass = p && courtEntryHidden[p.id] ? ' entry-destination-hidden' : '';
-      return `<div class="slot ${p?'filled':'empty'}${hiddenClass}" data-zone="${zone}" data-slot="${slot}">${content}</div>`;
+      return `<div class="slot ${p?'filled':'empty' + awaitClass}${hiddenClass}" data-zone="${zone}" data-slot="${slot}">${content}</div>`;
     }).join('');
     const actionClass = isCourt ? 'warn' : '';
     const actionData = isCourt ? `data-court="${zone}"` : (zone === 'next1' ? `data-next="${zone}"` : `data-display-zone="${zone}"`);
@@ -2440,12 +2442,44 @@
       });
     });
   }
-  // 從等待的一組和剛下場的人選出先上的 4 人；已讓過一次的人必須先上。
-  // onCourtNow：選出的人立刻上場，因此最多 1 人連打，且不會連打第三場。
-  function pickMixedGroup(waiting, finished, onCourtNow){
-    const pool = waiting.concat(finished);
+  function groupCost(group){
     const together = state.playedTogether || {};
-    const maxFinished = waiting.length < 4 ? 4 - waiting.length : (onCourtNow ? 1 : 2);
+    let cost = Math.random() * 0.01;
+    group.forEach(function(a, i){
+      cost += (Number(a.games) || 0) * 0.5;
+      group.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += n * n; });
+    });
+    return cost;
+  }
+  function cheapestBy(list, costOf){
+    let best = null;
+    let bestCost = Infinity;
+    list.forEach(function(item){ const cost = costOf(item); if(cost < bestCost){ bestCost = cost; best = item; } });
+    return best;
+  }
+  // 只有 4 人在等時的排法：預備 1 放 3 人（確定上場），第 4 格等下場的人補；預備 2 的 1 人下一輪保證上場。
+  function isReservedLineup(){
+    return activeNexts().every((zone, i) => zonePlayers(zone).length === (i === 0 ? 3 : i === 1 ? 1 : 0)) && !firstEmptyCourt();
+  }
+  function reserveNextLineup(mustGo){
+    const waiting = [].concat.apply([], activeNexts().map(zonePlayers));
+    if(waiting.length !== 4 || firstEmptyCourt()) return;
+    const later = cheapestBy(waiting.filter(p => p !== mustGo && !p.rotationHeld), p => groupCost(waiting.filter(other => other !== p)));
+    if(!later) return;
+    waiting.filter(p => p !== later).forEach((p, i) => { p.zone = 'next1'; p.slot = i + 1; p.updatedAt = nowIso(); });
+    later.zone = 'next2'; later.slot = 1; later.updatedAt = nowIso();
+  }
+  // 預備 1 只有 3 人時，由預備 2 第一位補上。
+  function topUpNext1(){
+    const later = zonePlayers('next1').length === 3 ? zonePlayers('next2')[0] : null;
+    if(!later) return;
+    const slot = emptySlots(['next1'])[0];
+    later.zone = slot.zone; later.slot = slot.slot; later.updatedAt = nowIso();
+  }
+  // 從等待的一組和剛下場的人選出先上的 4 人；已讓過一次的人必須先上。
+  function pickMixedGroup(waiting, finished){
+    const pool = waiting.concat(finished);
+    const maxFinished = waiting.length < 4 ? 4 - waiting.length : 2;
     let best = null;
     let bestCost = Infinity;
     function visit(start, picked){
@@ -2455,28 +2489,22 @@
       }
       const fresh = picked.filter(p => finished.includes(p));
       if(fresh.length > maxFinished) return;
-      if(onCourtNow && fresh.some(p => p.rotationStayed)) return;
       if(waiting.some(p => p.rotationHeld && !picked.includes(p))) return;
-      let cost = Math.random() * 0.01;
-      picked.forEach(function(a, i){
-        cost += (Number(a.games) || 0) * 0.5;
-        picked.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += n * n; });
-      });
+      const cost = groupCost(picked);
       if(cost < bestCost){ bestCost = cost; best = picked; }
     }
     visit(0, []);
     return best;
   }
   // 重排 zone：留下的人位置不變，其他入選者補進空格；沒入選的等待者標記為已讓一次。
-  function applyMixedGroup(zone, waiting, finished, onCourtNow){
-    const picked = pickMixedGroup(waiting, finished, onCourtNow);
+  function applyMixedGroup(zone, waiting, finished){
+    const picked = pickMixedGroup(waiting, finished);
     if(!picked) return finished;
     const held = waiting.filter(p => !picked.includes(p));
     held.forEach(p => { p.zone = 'rest'; p.slot = null; p.rotationHeld = true; p.updatedAt = nowIso(); });
     const joined = picked.filter(p => finished.includes(p));
     const slots = emptySlots([zone]);
     joined.forEach((p, i) => { p.zone = slots[i].zone; p.slot = slots[i].slot; p.updatedAt = nowIso(); });
-    finished.forEach(p => { p.rotationStayed = onCourtNow && joined.includes(p); });
     return held.concat(finished.filter(p => !joined.includes(p)));
   }
   // 最後一組等待者；前面的組有缺人時（手動排法）回傳 null，不拆組。
@@ -2489,19 +2517,25 @@
   }
 
   async function autoArrangeCourtDown(courtZone, players){
+    const reserved = isReservedLineup();
     players.forEach(p => { p.zone='rest'; p.slot=null; p.updatedAt=nowIso(); });
     let queue = players;
-    const onlyWaiting = lastWaitingZone() === 'next1' ? zonePlayers('next1') : [];
-    const mixNow = onlyWaiting.length === 4;
-    if(mixNow) queue = applyMixedGroup('next1', onlyWaiting, players, true);
-    else players.forEach(p => { p.rotationStayed = false; });
+    const promised = reserved ? zonePlayers('next2')[0] : null;
+    // 補位的人會連打，所以剛連打過的人不能再補。
+    const joiner = reserved ? cheapestBy(players.filter(p => !p.rotationStayed), p => groupCost(zonePlayers('next1').concat(p))) : null;
+    players.forEach(p => { p.rotationStayed = p === joiner; });
+    if(joiner){
+      const slot = emptySlots(['next1'])[0];
+      joiner.zone = slot.zone; joiner.slot = slot.slot;
+      queue = players.filter(p => p !== joiner);
+    }else topUpNext1();
     const wentUp = await autoNextUpToCourt('next1', courtZone, true);
-    const zone = !mixNow && wentUp ? lastWaitingZone() : null;
+    const zone = !reserved && wentUp ? lastWaitingZone() : null;
     if(zone){
       const waiting = zonePlayers(zone);
       const nexts = activeNexts();
       const hasRoom = waiting.length + players.length <= 4 || nexts.indexOf(zone) < nexts.length - 1;
-      if(hasRoom) queue = applyMixedGroup(zone, waiting, players, false);
+      if(hasRoom) queue = applyMixedGroup(zone, waiting, players);
     }
     const joinedNames = players.filter(p => !queue.includes(p)).map(p => p.name);
     const sorted = shuffleTiesByGames(queue);
@@ -2522,6 +2556,7 @@
       p.updatedAt = nowIso();
     });
     logAction('autoCourtDown',courtZone,players.map(p=>p.name),`下場 +1${joinedNames.length ? '；拆組先上：' + joinedNames.join('、') : ''}，排入 Next：${placed.join('、') || '無'}${overflow.length ? '；回休息區：' + overflow.join('、') : ''}`);
+    reserveNextLineup(promised);
     if(overflow.length){
       await alertDialog('Next 空位不足', 'Next 空位不足，已依規則能放幾個放幾個，剩下回休息區。', `<div class="backup-summary">回休息區：${overflow.map(escapeHtml).join('、')}</div>`);
     }
@@ -2811,6 +2846,7 @@
     const court = firstEmptyCourt();
     if(!court){ await alertDialog('目前沒有空球場', '沒有完全空的 Court，所有位置不動。'); return; }
     if(state.settings.autoArrangeMode){
+      if(nextZone === 'next1') topUpNext1();
       await autoNextUpToCourt(nextZone, court, false);
       saveState();
       render();
@@ -5723,10 +5759,10 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.4';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.4';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.5.5';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.5.5';document.head.appendChild(style);document.head.appendChild(themeStyle);
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.4';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.5.5';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

@@ -33,15 +33,19 @@ async function run(browser, device, c) {
     api.setState(st);
     const at = (z) => api.getState().players.filter((p) => p.zone === z).map((p) => p.id);
     const pairs = {}, streak = {}, wait = {};
-    const out = { maxStay: 0, maxStreak: 0, maxWait: 0, bad: [] };
+    const out = { maxStay: 0, maxStreak: 0, maxWait: 0, splits: 0, bumped: [], bad: [] };
     for (let round = 0; round < 24; round++) {
       const court = 'court' + (round % c.courts + 1);
-      const off = at(court);
+      const off = at(court), firm = at('next1'), promised = at('next2');
+      const split = firm.length === 3 && promised.length === 1;
+      if (split) out.splits++;
       off.forEach((a, i) => off.slice(i + 1).forEach((b) => { pairs[[a, b].sort().join('|')] = 1; }));
       const down = api.courtDown(court);
       (document.getElementById('modalOkBtn').__tapHandler || function(){ document.getElementById('modalOkBtn').click(); })(new Event('click', { cancelable: true }));
       await down;
       const on = at(court);
+      if (firm.some((id) => !on.includes(id))) out.bumped.push(round);
+      if (split && !at('next1').includes(promised[0])) out.bumped.push('promise ' + round);
       const stay = on.filter((id) => off.includes(id));
       out.maxStay = Math.max(out.maxStay, stay.length);
       const players = api.getState().players;
@@ -57,6 +61,15 @@ async function run(browser, device, c) {
     const games = api.getState().players.map((p) => p.games);
     out.gap = Math.max(...games) - Math.min(...games);
     out.pairs = Object.keys(pairs).length / (c.total * (c.total - 1) / 2);
+    if (c.total - c.courts * 4 === 4) {
+      out.label = getComputedStyle(document.querySelector('.slot.await-finisher'), '::after').content;
+      // 有空場時，預備 1 的 3 人加預備 2 的 1 人一起上場。
+      const st2 = api.getState(), group = at('next1').concat(at('next2')).sort().join();
+      st2.players.forEach((p) => { if (p.zone === 'court1') { p.zone = 'rest'; p.slot = null; } });
+      api.setState(st2);
+      await api.nextUp('next1');
+      out.manual = at('court1').sort().join() === group;
+    }
     const reset = api.resetToday();
     (document.getElementById('modalOkBtn').__tapHandler || function(){ document.getElementById('modalOkBtn').click(); })(new Event('click', { cancelable: true }));
     await reset;
@@ -67,10 +80,13 @@ async function run(browser, device, c) {
   console.log(label, JSON.stringify(r));
   assert.deepEqual(errors, [], label);
   assert.deepEqual(r.bad, [], label + ' seats');
+  assert.deepEqual(r.bumped, [], label + ' nobody shown in next1 may be bumped');
+  assert.equal(r.splits, c.total - c.courts * 4 === 4 ? 23 : 0, label + ' reserved lineup');
   assert(r.pairs >= c.minPairs, label + ' pair coverage');
   assert(r.maxStay <= c.maxStay && r.maxStreak <= 1, label + ' back-to-back');
   assert(r.maxWait <= c.maxWait, label + ' wait');
   assert(r.gap <= 4, label + ' games gap');
+  if (r.splits) { assert(r.manual, label + ' manual next up'); assert.equal(r.label, '"等下場補 1 人"', label); }
   assert(r.cleared, label + ' reset clears history');
   await context.close();
 }

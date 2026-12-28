@@ -1,4 +1,4 @@
-const CACHE_NAME = 'badminton-3x3-ipad-v1-v2.5.4-cache-20261228';
+const CACHE_NAME = 'badminton-3x3-ipad-v1-v2.5.5-cache-20261228';
 const CACHE_PREFIX = 'badminton-3x3-ipad-v1-';
 const ASSETS = [
   './',
