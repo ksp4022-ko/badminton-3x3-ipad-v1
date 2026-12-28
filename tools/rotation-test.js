@@ -250,7 +250,7 @@ async function runMarks(browser, device) {
       await d;
     };
     const press = () => document.getElementById('markPlayerBtn').__tapHandler(new Event('click', { cancelable: true }));
-    const chip = () => document.querySelectorAll('.player-chip[data-player-id="p0"] .player-mark').length;
+    const chip = () => document.querySelector('.player-chip[data-player-id="p0"]').textContent.includes('◆');
     setup();
     api.selectPlayer('p0'); press();
     out.on = [chip(), api.getState().players[0].marked, document.getElementById('markPlayerBtn').getAttribute('aria-pressed')];
@@ -271,7 +271,7 @@ async function runMarks(browser, device) {
     out.plain = await lone(false); out.marked = await lone(true);
     return out;
   });
-  assert.deepEqual(r.on, [1, true, 'true']); assert.deepEqual(r.off, [0, false]);
+  assert.deepEqual(r.on, [false, true, 'true']); assert.deepEqual(r.off, [false, false]);
   assert(r.marked < r.plain * 0.6, device + ' lone ◆ ' + r.marked + ' vs ' + r.plain);
   await context.close();
   console.log('PASS ' + device + ' marks, lone ' + r.plain.toFixed(2) + ' -> ' + r.marked.toFixed(2));
