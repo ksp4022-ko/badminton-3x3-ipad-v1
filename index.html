@@ -176,6 +176,9 @@
     .player-chip.selected{transform:scale(.96);border-color:#111827;box-shadow:inset 0 0 0 3px #fff,0 4px 12px rgba(15,23,42,.25);}
     .player-chip.selected::after{content:"✓";position:absolute;top:4px;right:6px;z-index:3;width:24px;height:24px;border-radius:999px;background:#111827;color:#fff;font-size:16px;font-weight:1000;line-height:24px;text-align:center;}
     .player-chip .games{position:absolute;top:4px;left:6px;z-index:1;background:rgba(255,255,255,.95);border:1px solid rgba(15,23,42,.18);border-radius:999px;min-width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:clamp(15px,1.8vw,22px);font-weight:1000;line-height:1;padding:0 6px;}
+    .player-mark{position:absolute;right:6px;bottom:4px;z-index:1;font-size:15px;line-height:1;color:#0f172a;opacity:.7;pointer-events:none;}
+    html.legacyIpadLandscape .player-mark{font-size:22px;}
+    html body #markPlayerBtn[aria-pressed="true"]{background:#b45309;border-color:#b45309;color:#fff;}
     .player-chip .name{position:relative;z-index:2;text-align:center;font-weight:1000;line-height:1.05;letter-spacing:.02em;font-size:clamp(20px,2.6vw,34px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;}
     .entry-animation-overlay{position:fixed;inset:0;z-index:47;pointer-events:none;overflow:hidden;}
     html.legacyIpad .entry-animation-overlay{top:0;right:0;bottom:0;left:0;}
@@ -850,6 +853,7 @@
                 <div class="compact-row-label">修改</div>
                 <input id="renamePlayerInput" type="text" placeholder="先選取球員" />
                 <button id="renamePlayerBtn">修改</button>
+                <button id="markPlayerBtn" type="button" aria-label="◆ 記號" aria-pressed="false">◆</button>
                 <button class="danger" id="deletePlayerBtn">刪除球員</button>
               </div>
               <div id="sharedColorLabel" class="compact-help">貼紙底色</div>
@@ -1009,7 +1013,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.6.0';
+  const APP_VERSION = '2.7.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1733,7 +1737,7 @@
 
   function playerChipHtml(p){
     const selected = selectedPlayer && selectedPlayer.playerId === p.id ? ' selected' : '';
-    return `<div class="player-chip${selected}" data-player-id="${escapeHtml(p.id)}" style="background:${escapeHtml(p.color)}"><div class="games">${Number(p.games)||0}</div><div class="name" style="font-family:${escapeHtml(playerNameFontFamily())}">${escapeHtml(p.name)}</div></div>`;
+    return `<div class="player-chip${selected}" data-player-id="${escapeHtml(p.id)}" style="background:${escapeHtml(p.color)}"><div class="games">${Number(p.games)||0}</div>${p.marked === true ? '<div class="player-mark">◆</div>' : ''}<div class="name" style="font-family:${escapeHtml(playerNameFontFamily())}">${escapeHtml(p.name)}</div></div>`;
   }
 
   function courtDownConfirmHtml(players){
@@ -2010,6 +2014,7 @@
     const cancel = $('selectedAdminCancelBtn');
     if(!empty || !count || !name || !cancel) return;
     const p = selectedPlayer ? getPlayer(selectedPlayer.playerId) : null;
+    if($('markPlayerBtn')) $('markPlayerBtn').setAttribute('aria-pressed', p && p.marked === true ? 'true' : 'false');
     if(!p){
       empty.style.display = '';
       count.textContent = '';
@@ -2485,9 +2490,15 @@
       });
     });
   }
+  // ◆ 球員盡量兩兩同場，避免 4 人中只有 1 位 ◆；只標 1 人時無人可配，不生效。
+  function markCost(group){
+    if(activePlayers().filter(p => p.marked === true).length < 2) return 0;
+    const marks = group.filter(p => p.marked === true).length;
+    return (group.length === 4 && marks % 2 === 1) || (group.length === 3 && marks === 3) ? 3 : 0;
+  }
   function groupCost(group){
     const together = state.playedTogether || {};
-    let cost = Math.random() * 0.01;
+    let cost = Math.random() * 0.01 + markCost(group);
     group.forEach(function(a, i){
       cost += (Number(a.games) || 0) * 0.5;
       group.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += n * n; });
@@ -2985,6 +2996,15 @@
     revalidateEdgeIfActive('addPlayer');
   }
 
+  function toggleMarkSelected(){
+    const p = selectedPlayer ? getPlayer(selectedPlayer.playerId) : null;
+    if(!p){ showToast('請先選取球員'); return; }
+    p.marked = p.marked !== true;
+    p.updatedAt = nowIso();
+    saveState();
+    showToast(p.name + (p.marked ? ' 已加 ◆' : ' 已取消 ◆'));
+    render();
+  }
   function renameSelected(){
     const p = selectedPlayer ? getPlayer(selectedPlayer.playerId) : null;
     if(!p){ showToast('請先選取球員'); return; }
@@ -5578,6 +5598,7 @@
     $('newPlayerInput').addEventListener('keydown', e => { if(e.key==='Enter') addPlayer($('newPlayerInput').value); });
     document.addEventListener('keydown', handleCourtDownKey);
     tap('renamePlayerBtn', renameSelected);
+    tap('markPlayerBtn', toggleMarkSelected);
     tap('deletePlayerBtn', deleteSelected);
     tap('plusGameBtn', () => adjustSelectedGames(1));
     tap('minusGameBtn', () => adjustSelectedGames(-1));
@@ -5781,7 +5802,7 @@
       handleBoardInteraction:handleBoardInteraction,
       courtDown:courtDown,
       nextUp:nextUp,
-      movePlayer:movePlayer,
+      selectPlayer:selectPlayer,
       regroupNextPlayers:regroupNextPlayers,
       setCourtMode:setCourtMode,
       setNextCount:setNextCount,
@@ -5878,10 +5899,10 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.6.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.6.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.7.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.7.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.6.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.7.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

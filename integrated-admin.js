@@ -176,7 +176,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.6.0';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.7.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
@@ -224,7 +224,7 @@
    function row(cls,ids){var r=element('div',cls);ids.forEach(function(id){var n=document.getElementById(id);if(n)r.appendChild(n);});return r;}
    playerCard('新增球員',[row('status-player-row',['newPlayerInput','addPlayerBtn'])]);
    playerCard(document.getElementById('sharedColorLabel'),[document.getElementById('newPlayerColorGrid')]);
-   playerCard('已選球員',[row('status-player-row',['renamePlayerInput','renamePlayerBtn'])],'deletePlayerBtn');
+   playerCard('已選球員',[row('status-player-row status-player-row-mark',['renamePlayerInput','renamePlayerBtn','markPlayerBtn'])],'deletePlayerBtn');
    playerCard('場次',[row('status-games-row',['plusGameBtn','minusGameBtn','zeroPlayerBtn'])],'resetAllGamesBtn');
    playersPane.querySelector('#adminPlayersBody').insertBefore(playerGrid,playersPane.querySelector('#playerDetailView'));
    ['#playerDetailView','#gamesDetailView'].forEach(function(sel){var n=playersPane.querySelector(sel);if(n)n.hidden=true;});

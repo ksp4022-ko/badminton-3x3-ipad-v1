@@ -229,9 +229,57 @@ async function runManual(browser, device) {
   console.log('PASS ' + device + ' manual groups (' + r.locked + ' locked)');
 }
 
+// ◆ 記號：按鈕切換與顯示，標記的人較少單獨和 3 位未標記的人同場。
+async function runMarks(browser, device) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 638 }, isMobile: true, hasTouch: true, userAgent: UAS[device] });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => window.__badmintonIpadV1);
+  const r = await page.evaluate(async () => {
+    const api = window.__badmintonIpadV1, zones = ['court1', 'court2', 'next1', 'next2'], out = {};
+    const setup = (marked) => {
+      const st = api.getState();
+      Object.assign(st.settings, { courtCount: 2, nextCount2x2: 2, autoArrangeMode: true, rotateGroups: true });
+      st.playedTogether = {};
+      st.players = Array.from({ length: 16 }, (_, i) => ({ id: 'p' + i, name: 'P' + i, games: 0, color: '#bfdbfe', zone: zones[i >> 2], slot: i % 4 + 1, sortOrder: i, isActive: true, marked: !!marked && i % 4 === 0 }));
+      api.setState(st); api.render();
+    };
+    const down = async (court) => {
+      let done = false; const d = api.courtDown(court).then(() => { done = true; });
+      while (!done) { if (document.getElementById('modalMask').classList.contains('show')) document.getElementById('modalOkBtn').__tapHandler(new Event('click', { cancelable: true })); await new Promise((r) => setTimeout(r, 0)); }
+      await d;
+    };
+    const press = () => document.getElementById('markPlayerBtn').__tapHandler(new Event('click', { cancelable: true }));
+    const chip = () => document.querySelectorAll('.player-chip[data-player-id="p0"] .player-mark').length;
+    setup();
+    api.selectPlayer('p0'); press();
+    out.on = [chip(), api.getState().players[0].marked, document.getElementById('markPlayerBtn').getAttribute('aria-pressed')];
+    press(); out.off = [chip(), api.getState().players[0].marked];
+    const lone = async (marked) => {
+      let n = 0;
+      for (let k = 0; k < 8; k++) {
+        setup(marked);
+        for (let i = 0; i < 22; i++) {
+          const court = 'court' + (i % 2 + 1); await down(court);
+          const on = api.getState().players.filter((p) => p.zone === court);
+          if (on.length !== 4) throw new Error('court not full');
+          if (i > 3 && on.filter((p) => +p.id.slice(1) % 4 === 0).length === 1) n++;
+        }
+      }
+      return n / (8 * 18);
+    };
+    out.plain = await lone(false); out.marked = await lone(true);
+    return out;
+  });
+  assert.deepEqual(r.on, [1, true, 'true']); assert.deepEqual(r.off, [0, false]);
+  assert(r.marked < r.plain * 0.6, device + ' lone ◆ ' + r.marked + ' vs ' + r.plain);
+  await context.close();
+  console.log('PASS ' + device + ' marks, lone ' + r.plain.toFixed(2) + ' -> ' + r.marked.toFixed(2));
+}
+
 (async () => {
   const browser = await chromium.launch();
-  try { for (const device of Object.keys(UAS)) { await runModes(browser, device); await runManual(browser, device); for (const c of CASES) await run(browser, device, c); } }
+  try { await Promise.all(Object.keys(UAS).map(async (device) => { await runModes(browser, device); await runManual(browser, device); await runMarks(browser, device); for (const c of CASES) await run(browser, device, c); })); }
   finally { await browser.close(); }
   console.log('Rotation test passed.');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -252,6 +252,8 @@ body.console-alpha .preview-tabbed-layout #panelTitle::after{content:'ALPHA';dis
 .preview-tabbed-layout .status-players-grid{display:grid;grid-template-columns:1fr;gap:12px;}
 .preview-tabbed-layout #adminTools .status-player-card{background:#fff;border:1px solid #d7dee7;border-radius:16px;padding:16px;min-width:0;}
 .preview-tabbed-layout #adminTools .status-player-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;}
+.preview-tabbed-layout #adminTools .status-player-row-mark{grid-template-columns:minmax(0,1fr) auto auto;}
+.preview-tabbed-layout #adminTools .status-player-row-mark #markPlayerBtn{min-width:52px;}
 .preview-tabbed-layout #adminTools .status-player-row input{width:100%;min-width:0;min-height:48px;margin:0;}
 .preview-tabbed-layout #adminTools .status-player-row button{min-width:88px;min-height:48px;margin:0;}
 .preview-tabbed-layout #adminTools .status-games-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
