@@ -159,6 +159,7 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 - 測試：tools/rotation-test.js。待實機驗收。
 
 Pending：
+- 【使用者稍後決定，勿自行實作】輪換拆組在等待不足 4 人時（例如 9～11 人 2 面場），是否自動從剛下場的人補滿 4 人、不跳「未滿 4 人」提示；代價是連打的人變多。
 - 最新資訊卡布局待使用者手機 / iPad 實機驗收。
 - 橘色語音膠囊的最新修正尚無使用者明確 PASS 回覆。
 - 尚未將新版 Admin 搬回正式入口，需使用者授權。
