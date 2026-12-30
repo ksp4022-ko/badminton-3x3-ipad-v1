@@ -311,6 +311,44 @@
     .file-input{display:none}
     .data-grid .wide{grid-column:1 / -1;}
     .match-history{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    /* 本次對戰組合：交叉表。固定淺色底，深色配色也看得清楚。 */
+    .modal-card.wide-card{width:min(980px,100%);}
+    .pair-box [hidden]{display:none!important;}
+    .pair-tabs{display:flex;flex-wrap:wrap;align-items:center;margin:4px 0 8px;}
+    .wide-card .modal-actions{grid-template-columns:1fr;}
+    .modal-card .pair-tabs button{flex:0 0 auto;min-height:44px;margin:0 8px 0 0;padding:6px 16px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;box-shadow:none;font-size:16px;font-weight:800;}
+    .modal-card .pair-tabs button[aria-selected="true"]{background:#0f766e;border-color:#0f766e;color:#fff;}
+    .pair-sheet{background:#fff;color:#18202d;border:1px solid #e2e8f0;border-radius:14px;padding:8px;}
+    .pair-scroll{max-height:calc(100vh - 300px);min-height:150px;overflow:auto;-webkit-overflow-scrolling:touch;}
+    .pair-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;}
+    .pair-table th,.pair-table td{padding:1px;text-align:center;}
+    .pair-table th{position:-webkit-sticky;position:sticky;background:#fff;z-index:1;}
+    .pair-table thead th{top:0;z-index:2;}
+    .pair-table tbody th,.pair-table thead th:first-child{left:0;}
+    .pair-table thead th:first-child{z-index:3;}
+    .modal-card .pair-table th button{display:block;width:100%;min-height:36px;height:36px;margin:0;padding:0 2px;border:0;border-radius:6px;background:none;color:#18202d;box-shadow:none;font-size:14px;font-weight:800;line-height:1.1;overflow:hidden;}
+    .modal-card .pair-table thead th button{font-size:12px;word-break:break-all;white-space:normal;}
+    .modal-card .pair-table tbody th button{min-height:34px;height:34px;text-align:left;text-overflow:ellipsis;white-space:nowrap;}
+    .pair-cell{display:block;height:34px;line-height:32px;border:1px solid #d5dde6;border-radius:6px;font-size:16px;font-weight:800;}
+    .pair-0{background:#fff;color:#b91c1c;}
+    .pair-1{background:#d7efe9;color:#0f3d38;}
+    .pair-2{background:#7cc4b6;color:#0b2f2b;}
+    .pair-3{background:#0f766e;color:#fff;}
+    .pair-self{background:#e3e8ee;border-color:#e3e8ee;}
+    .pair-legend{margin:6px 0 0 auto;font-size:14px;color:#64748b;}
+    .pair-legend span{display:inline-block;margin-left:12px;}
+    @media (max-width:600px){.pair-legend{margin-left:0;}.pair-legend span{margin:0 12px 0 0;}}
+    @media (min-width:601px) and (min-height:501px){.pair-scroll{max-height:calc(100vh - 262px);}}
+    .pair-legend i{display:inline-block;width:18px;height:14px;margin-right:5px;border:1px solid #d5dde6;border-radius:4px;vertical-align:-2px;}
+    .modal-card .pair-back{min-height:44px;margin:0 0 6px;padding:4px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f766e;box-shadow:none;font-size:16px;font-weight:800;}
+    .pair-person h4{display:inline-block;margin:0 0 6px 12px;font-size:18px;}
+    .pair-row{display:flex;align-items:center;min-height:34px;border-top:1px solid #e6ebf0;font-size:16px;font-weight:800;}
+    .pair-row span:first-child{flex:0 0 96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .pair-bar{flex:1;}
+    .pair-bar i{display:block;height:14px;border-radius:5px;}
+    .pair-row span:last-child{flex:0 0 56px;text-align:right;}
+    .pair-row.none span:last-child{color:#b91c1c;}
+    @media (max-height:500px){.pair-scroll{max-height:calc(100vh - 190px);}.wide-card h3,.wide-card #modalMessage,.pair-legend{display:none;}.modal-mask.show .wide-card{padding:10px;}}
     .match-history h4{margin:14px 0 6px;font-size:17px;}
     .match-history h4:first-child{margin-top:0;}
     .match-history-row{display:flex;align-items:baseline;padding:6px 0;border-top:1px solid rgba(148,163,184,.35);}
@@ -1034,7 +1072,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.15.1';
+  const APP_VERSION = '2.16.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -6370,8 +6408,53 @@
       ${names.length > 1 ? `<h4>還沒同場過的人（兩兩組合已完成 ${metCount / 2}/${names.length * (names.length - 1) / 2}）</h4>${missing}` : ''}
     </div>`;
   }
+  // 兩人同場次數（同一面場 4 人就算，下場後列入）；三種模式都累計。
+  function pairCount(a, b){ return Number((state.playedTogether || {})[pairKey(a, b)]) || 0; }
+  function pairShade(n){ return 'pair-' + Math.min(3, n); }
+  function pairTableHtml(players){
+    if(players.length < 2) return '<div class="pair-sheet">名單至少要有 2 個人。</div>';
+    const name = p => `<button type="button" data-pair-player="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>`;
+    const head = players.map(p => `<th scope="col">${name(p)}</th>`).join('');
+    const rows = players.map(a => `<tr><th scope="row">${name(a)}</th>` + players.map(function(b){
+      if(a === b) return '<td><span class="pair-cell pair-self"></span></td>';
+      const n = pairCount(a, b);
+      return `<td><span class="pair-cell ${pairShade(n)}">${n}</span></td>`;
+    }).join('') + '</tr>').join('');
+    return `<div class="pair-sheet"><div class="pair-scroll"><table class="pair-table" style="min-width:${78 + players.length * 42}px">
+      <colgroup><col style="width:78px">${players.map(() => '<col>').join('')}</colgroup>
+      <thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+  function pairPersonHtml(player, players){
+    const list = players.filter(p => p !== player).map(p => ({name:p.name, n:pairCount(player, p)})).sort((a, b) => b.n - a.n);
+    const most = Math.max(4, list.length ? list[0].n : 0);
+    const rows = list.map(item => `<div class="pair-row${item.n ? '' : ' none'}"><span>${escapeHtml(item.name)}</span><span class="pair-bar"><i class="${item.n ? pairShade(item.n) : ''}" style="width:${Math.round(item.n / most * 100)}%"></i></span><span>${item.n} 次</span></div>`).join('');
+    return `<div class="pair-sheet"><button type="button" class="pair-back" data-pair-tab="table">‹ 全部球員</button><h4>${escapeHtml(player.name)} 和每個人同場</h4><div class="pair-scroll">${rows}</div></div>`;
+  }
   async function showMatchHistory(){
-    await alertDialog('本次對戰組合', '從上次「今日重新開始」起計算，下場後才列入。', matchHistoryHtml());
+    const players = activePlayers();
+    const card = document.querySelector('#modalMask .modal-card');
+    const legend = ['沒同場','1 次','2 次','3 次以上'].map((text, n) => `<span><i class="pair-${n}"></i>${text}</span>`).join('');
+    const closed = alertDialog('本次對戰組合', '從上次「今日重新開始」起計算，下場後才列入。點名字可以只看一個人。', `<div class="pair-box">
+      <div class="pair-tabs" role="tablist"><button type="button" role="tab" data-pair-tab="table">同場次數</button><button type="button" role="tab" data-pair-tab="games">場次紀錄</button><div class="pair-legend">${legend}</div></div>
+      <div data-pair-view="table">${pairTableHtml(players)}</div><div class="pair-person" data-pair-view="person"></div><div data-pair-view="games">${matchHistoryHtml()}</div></div>`);
+    const box = $('modalExtra').querySelector('.pair-box');
+    const show = function(view){
+      box.querySelector('.pair-legend').hidden = view === 'games';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-pair-view]'), node => { node.hidden = node.getAttribute('data-pair-view') !== view; });
+      Array.prototype.forEach.call(box.querySelectorAll('[role="tab"]'), node => { node.setAttribute('aria-selected', String((node.getAttribute('data-pair-tab') === 'games') === (view === 'games'))); });
+    };
+    box.addEventListener('click', function(e){
+      let button = e.target;
+      while(button && button !== box && button.tagName !== 'BUTTON') button = button.parentNode;
+      if(!button || button === box) return;
+      const player = players.find(p => p.id === button.getAttribute('data-pair-player'));
+      if(player){ box.querySelector('.pair-person').innerHTML = pairPersonHtml(player, players); show('person'); }
+      else show(button.getAttribute('data-pair-tab'));
+    });
+    show('table');
+    card.classList.add('wide-card');
+    await closed;
+    card.classList.remove('wide-card');
   }
 
   function isNewerVersion(remote, local){
@@ -6569,12 +6652,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.15.1';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.15.1';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.15.1';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.16.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.16.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.16.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.15.1';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.16.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
