@@ -2725,7 +2725,7 @@
       });
     });
   }
-  // 避開同場（輪換拆組）：[{name, avoid:[姓名]}]，用姓名記錄，換名單後同名仍有效。衝突時由 name 這個人多等。
+  // 分開排（輪換拆組）：[{name, avoid:[姓名]}]，用姓名記錄，換名單後同名仍有效。衝突時由 name 這個人多等。
   function normalizeAvoidRules(value){
     const rules = [];
     (Array.isArray(value) ? value : []).forEach(function(item){
@@ -2791,7 +2791,7 @@
   function setAvoidRules(rules){
     state.settings.avoidRules = normalizeAvoidRules(rules);
     relieveNext1([]);
-    logAction('avoidRules', 'settings', [], '更新避開同場名單');
+    logAction('avoidRules', 'settings', [], '更新分開排名單');
     saveState();
     render();
   }

@@ -254,11 +254,11 @@
   }
   if(useSideMenu)buildSideMenu();else buildVoiceSynth(voice);
   showTab('today');window.StatusAdmin={showTab:showTab};
-  // 避開同場：只在輪換拆組顯示；名單只出現在控制台，排場畫面不顯示。
+  // 分開排：只在輪換拆組顯示；名單只出現在控制台，排場畫面不顯示。
   function buildAvoidBox(){
-   var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增避開同場'),drawn='',draft=null;
-   box.id='avoidBox';box.setAttribute('aria-label','避開同場');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
-   box.appendChild(element('h4','avoid-title','避開同場'));box.appendChild(list);box.appendChild(editor);box.appendChild(add);
+   var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增分開排'),drawn='',draft=null;
+   box.id='avoidBox';box.setAttribute('aria-label','分開排');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
+   box.appendChild(element('h4','avoid-title','分開排'));box.appendChild(list);box.appendChild(editor);box.appendChild(add);
    function rules(){return api.getState().settings.avoidRules||[];}
    function names(){var seen=[];api.getState().players.forEach(function(p){if(p.isActive!==false&&seen.indexOf(p.name)<0)seen.push(p.name);});return seen;}
    function button(text,cls,run){var b=element('button',cls,text);b.type='button';b.onclick=run;return b;}
@@ -267,21 +267,21 @@
    function draw(){
     var present=names();list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
     if(!draft){
-     if(!rules().length)list.appendChild(element('p','avoid-note','還沒有設定。例如：A 不想跟 B、C 同一面場。'));
+     if(!rules().length)list.appendChild(element('p','avoid-note','還沒有設定。例如：A 和 B、C 分開排，不會排在同一面場。'));
      rules().forEach(function(rule){
       var row=element('div','avoid-row'),text=element('div','avoid-text');text.appendChild(element('strong','',rule.name));
-      text.appendChild(document.createTextNode(' 避開 '+rule.avoid.join('、')));if(present.indexOf(rule.name)<0)text.appendChild(element('span','avoid-away','（今天不在名單）'));
+      text.appendChild(document.createTextNode(' 和 '+rule.avoid.join('、')+' 分開排'));if(present.indexOf(rule.name)<0)text.appendChild(element('span','avoid-away','（今天不在名單）'));
       var change=button('修改','',function(){edit(rule.name);}),remove=button('刪除','avoid-remove',function(){save(rules().filter(function(r){return r.name!==rule.name;}));});
       change.setAttribute('aria-label','修改 '+rule.name);remove.setAttribute('aria-label','刪除 '+rule.name);row.appendChild(text);row.appendChild(change);row.appendChild(remove);list.appendChild(row);
      });
      return;
     }
-    var label=element('label','avoid-label','誰要避開（湊不開時由這個人多等）'),select=element('select');select.id='avoidOwnerSelect';select.appendChild(new Option('請選擇',''));
+    var label=element('label','avoid-label','選一位球員（排不開時，他會多等）'),select=element('select');select.id='avoidOwnerSelect';select.appendChild(new Option('請選擇',''));
     var owners=draft.from&&present.indexOf(draft.from)<0?[draft.from].concat(present):present;owners.forEach(function(n){select.appendChild(new Option(n,n));});select.value=draft.name;
     select.onchange=function(){var name=select.value,had=!draft.from&&rules().filter(function(r){return r.name===name;})[0];draft.name=name;if(had){draft.from=name;draft.avoid=had.avoid.slice();}draft.avoid=draft.avoid.filter(function(n){return n!==name;});draw();};
     label.appendChild(select);editor.appendChild(label);
     if(draft.name){
-     editor.appendChild(element('div','avoid-label','不跟誰同場（可多選）'));var chips=element('div','avoid-chips');
+     editor.appendChild(element('div','avoid-label','和誰分開（可多選）'));var chips=element('div','avoid-chips');
      draft.avoid.filter(function(n){return present.indexOf(n)<0;}).concat(present).forEach(function(n){
       if(n===draft.name)return;var chip=button(n,'avoid-chip',function(){var at=draft.avoid.indexOf(n);if(at<0)draft.avoid.push(n);else draft.avoid.splice(at,1);chip.setAttribute('aria-pressed',String(at<0));done.disabled=!draft.avoid.length;});
       chip.setAttribute('aria-pressed',String(draft.avoid.indexOf(n)>=0));chips.appendChild(chip);

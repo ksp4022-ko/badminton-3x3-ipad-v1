@@ -403,7 +403,7 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
  .preview-tabbed-layout #adminTools .side-synth-actions{grid-template-columns:1fr 1fr;}
  .preview-tabbed-layout #adminTools .side-synth-actions #voiceSynthApply{grid-column:1 / -1;}
 }
-/* 避開同場（控制台 → 聚會，輪換拆組） */
+/* 分開排（控制台 → 聚會，輪換拆組） */
 .avoid-box[hidden],.avoid-box [hidden]{display:none!important;}
 .avoid-box{margin:0 0 14px;padding:12px;border:1px solid #cdd6e1;border-radius:12px;}
 .avoid-title{margin:0 0 8px;font-size:15px;font-weight:700;}
@@ -419,6 +419,6 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
 .preview-tabbed-layout #adminTools .avoid-label select{display:block;width:100%;min-height:48px;margin:6px 0 12px;font-size:16px;}
 .avoid-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;}
 .preview-tabbed-layout #adminTools .avoid-chip{min-height:44px;margin:0;padding:4px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.preview-tabbed-layout #adminTools .avoid-chip[aria-pressed="true"]{background:#b91c1c;border-color:#b91c1c;color:#fff;}
+.preview-tabbed-layout #adminTools .avoid-chip[aria-pressed="true"]{background:#0f766e;border-color:#0f766e;color:#fff;}
 .avoid-foot{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:12px;}
 .preview-tabbed-layout #adminTools .avoid-foot button{min-height:48px;margin:0;font-size:16px;}

@@ -1,4 +1,4 @@
-// 2.15.0 避開同場（輪換拆組）：不同人數都不同場、每場滿 4 人、不會一直等；手動優先；控制台設定。
+// 2.15.0 分開排（輪換拆組）：不同人數都不同場、每場滿 4 人、不會一直等；手動優先；控制台設定。
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const root = path.join(__dirname, '..');
@@ -76,7 +76,7 @@ const lab = () => { window.lab = {
       const m = await page.evaluate(() => { const b = document.getElementById('avoidBox').getBoundingClientRect(), body = document.querySelector('.panel-body'); return { small: [...document.querySelectorAll('#avoidBox button')].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 44).length, out: [...document.querySelectorAll('#avoidBox button')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > b.right).length, wide: body.scrollWidth - body.clientWidth }; }); assert.deepEqual(m, { small: 0, out: 0, wide: 0 }, tag);
       await page.locator('#avoidBox').scrollIntoViewIfNeeded(); await page.waitForTimeout(process.argv[2] ? 2300 : 0); await shot('edit'); await tap('#avoidSaveBtn'); assert.deepEqual(await rules(), [{ name: '球員0', avoid: ['球員1', '球員12'] }]); await shot('list');
       // 排場畫面不出現；重開後還在。
-      assert.equal(await page.locator('#appShell', { hasText: '避開' }).count(), 0);
+      assert.equal(await page.locator('#appShell', { hasText: '分開排' }).count(), 0);
       await page.locator('.avoid-row button', { hasText: '修改' }).click(); await page.locator('.avoid-chip', { hasText: /^球員12$/ }).click(); await tap('#avoidSaveBtn'); assert.deepEqual(await rules(), [{ name: '球員0', avoid: ['球員1'] }]);
       await page.reload(); await page.waitForFunction(() => window.StatusAdmin); assert.deepEqual(await rules(), [{ name: '球員0', avoid: ['球員1'] }]); assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().players.length), 14);
       await page.evaluate(() => { const a = window.__badmintonIpadV1; a.openPanel(); document.getElementById('adminPasswordInput').value = a.getState().settings.adminPassword; document.getElementById('adminLoginBtn').click(); }); await page.locator('.avoid-remove').click(); assert.deepEqual(await rules(), []);

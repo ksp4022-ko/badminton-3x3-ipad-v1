@@ -279,7 +279,7 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 部署順序：Render（本 repo `services/tts-generator`）→ Worker（`npm run deploy`，手動）→ App。
 - 測試：`node tools/voice-options-test.js`、`python3 -m unittest discover -s tests`（在 services/tts-generator）。
 
-2.15.0 避開同場（輪換拆組的附加名單，使用者決定；控制台 → 聚會，只在輪換拆組顯示）：
+2.15.0 分開排（輪換拆組的附加名單，使用者決定；控制台 → 聚會，只在輪換拆組顯示）：
 - `settings.avoidRules = [{name, avoid:[姓名]}]`，以姓名記錄（換名單後同名仍有效，改名會跟著改）。同一面場 4 人就算；avoid 名單裡的人彼此不受限。
 - 衝突時由 name 這個人多等；他已讓過一次（`rotationHeld`）且只衝突 1 人時換對方讓（`avoidOwners`）。
 - 生效點：`groupCost`、`pickMixedGroup`、`reserveNextLineup`、`topUpNext1`、`relieveNext1`（預備 1 上場前與排完後）、隨機填滿、預備區重組。手動不拆的組優先，不套用。
