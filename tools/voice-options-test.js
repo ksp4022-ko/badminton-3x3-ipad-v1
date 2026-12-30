@@ -5,8 +5,10 @@ const root = path.join(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 const ua = (v) => 'Mozilla/5.0 (iPad; CPU OS ' + v + ' like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/' + v.split('_')[0] + '.0 Mobile/15E148 Safari/604.1';
-async function open(browser, version, viewport) {
-  const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true, userAgent: ua(version), serviceWorkers: 'block' });
+const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const voiceTab = (page) => page.evaluate(() => (document.getElementById('sideMenuvoice') || [...document.querySelectorAll('#statusAdminTabs button')].find((x) => x.textContent === '語音')).click());
+async function open(browser, version, viewport, agent) {
+  const context = await browser.newContext({ viewport, isMobile: agent !== DESKTOP, hasTouch: agent !== DESKTOP, userAgent: agent || ua(version), serviceWorkers: 'block' });
   const page = await context.newPage(), errors = []; page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + server.address().port + '/index.html'); await page.waitForFunction(() => window.StatusAdmin);
   if (Number(version.split('_')[0]) > 12) { const cdp = await context.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 32, bottom: 20 } }); }
@@ -68,12 +70,17 @@ const pick = (page, id) => page.click('[data-synth="' + id + '"]');
       await page.reload(); await page.waitForFunction(() => window.StatusAdmin); assert.equal((await saved(page)).enVoice, 'guy'); assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().players.length), 14);
       assert.equal(await page.evaluate(() => window.__badmintonIpadV1.normalizeVoiceSynth({ zhVoice: 'x', pitch: 3 }).zhVoice), 'xiaozhen');
       assert.deepEqual(errors, []); await context.close(); console.log('PASS voice options flow');
-    })(), ...[{ width: 820, height: 1180 }, { width: 1180, height: 820 }].map(async (viewport) => {
-      const { context, page, errors } = await open(browser, '18_6', viewport); await page.click('#sideMenuvoice');
-      if (process.argv[2]) { await pick(page, 'zhVoice:yunzhe'); await page.waitForTimeout(2600); await page.screenshot({ path: process.argv[2] + '/voice-' + viewport.width + '.png' }); }
+    })(), ...[[820, 1180], [1180, 820], [402, 874, PHONE], [375, 667, PHONE], [874, 402, PHONE], [1440, 900, DESKTOP]].map(async ([width, height, agent]) => {
+      const viewport = { width, height };
+      const { context, page, errors } = await open(browser, '18_6', viewport, agent); await voiceTab(page);
+      if (process.argv[2]) { await pick(page, 'zhVoice:yunzhe'); await page.waitForTimeout(2600); await page.locator('.side-synth').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.argv[2] + '/voice-' + width + '.png' }); }
       const m = await page.evaluate(() => { const card = document.querySelector('.side-synth'), c = card.getBoundingClientRect(), bs = [...card.querySelectorAll('button')], body = document.querySelector('.panel-body'); return { n: bs.length, small: bs.filter((x) => x.getBoundingClientRect().height < 44).map((x) => x.textContent), cut: bs.filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > c.right).map((x) => x.textContent), wide: body.scrollWidth - body.clientWidth }; });
       assert.deepEqual(m, { n: 19, small: [], cut: [], wide: 0 });
-      assert.deepEqual(errors, []); await context.close(); console.log('PASS voice options layout ' + viewport.width);
+      if (agent) { // 手機、電腦：實際套用一次，重開後仍在。
+        const b = await backend(page); await pick(page, 'zhVoice:yunzhe'); await apply(page); assert.match(await note(page), /已換成新的聲音/); assert(b.calls.length > 1 && b.calls.filter((c) => c.language === 'zh-TW').every((c) => c.voice === 'zh-TW-YunJheNeural'));
+        assert.equal((await check(page)).missing, 0); await page.reload(); await page.waitForFunction(() => window.StatusAdmin); assert.equal((await saved(page)).zhVoice, 'yunzhe');
+      }
+      assert.deepEqual(errors, []); await context.close(); console.log('PASS voice options layout ' + width);
     }), (async () => {
       const { context, page, errors } = await open(browser, '12_5_7', { width: 1024, height: 768 }); assert.equal(await page.locator('.side-synth').count(), 0);
       await page.evaluate(() => { const a = window.__badmintonIpadV1, s = a.getState(); s.settings.voiceSynth = { zhVoice: 'yunzhe', pitch: 'low' }; a.setState(s); }); assert((await check(page)).keys.every((k) => /HsiaoChenNeural\|default\||AnaNeural\|-35%\|/.test(k)));

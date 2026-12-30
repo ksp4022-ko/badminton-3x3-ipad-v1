@@ -382,11 +382,24 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
  .side-menu-layout #adminTools .side-nav button{padding:4px 0;font-size:16px;text-align:center;}
 }
 @media(prefers-reduced-motion:reduce){.side-menu-layout .status-toggle::before,.side-menu-layout .status-toggle::after{transition:none;}}
-/* 合成選項（控制台 → 語音） */
-#sidePagevoice>.side-synth{grid-column:1 / -1;columns:auto;}
-.side-menu-layout #adminTools .side-synth .look-options{display:grid;gap:8px;}
-.side-menu-layout #adminTools .side-synth .look-group{margin:0;}
-.side-menu-layout #adminTools .side-synth .look-choice{white-space:nowrap;font-size:15px;}
-.side-menu-layout #adminTools .side-synth-actions{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px;margin-top:12px;}
-.side-menu-layout #adminTools .side-synth-actions button{min-height:48px;margin:0;padding:4px;font-size:15px;}
+/* 合成選項（控制台 → 語音）：iPad 側邊選單、手機與電腦分頁共用 */
+.side-synth{--synth-accent:var(--side-accent,#2563eb);}
+#sidePagevoice>.side-synth,.preview-voice-grid>.side-synth{grid-column:1 / -1;columns:auto;}
+.preview-tabbed-layout #adminTools .side-synth{margin:0;}
+.preview-tabbed-layout #adminTools .side-synth .side-note{display:block;margin:0 0 12px;font-size:14px;font-weight:400;line-height:1.5;}
+.preview-tabbed-layout #adminTools .side-synth .look-options{display:grid;gap:8px;margin-top:10px;}
+.preview-tabbed-layout #adminTools .side-synth .look-group{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px;margin:0;}
+.preview-tabbed-layout #adminTools .side-synth .look-group-title{margin:0;}
+.preview-tabbed-layout #adminTools .side-synth .look-choices{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:3px;border-radius:10px;background:rgba(148,163,184,.2);}
+.preview-tabbed-layout #adminTools .side-synth .look-choice{min-height:44px;margin:0;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:15px;white-space:nowrap;}
+.preview-tabbed-layout #adminTools .side-synth .look-choice[aria-pressed="true"]{background:var(--synth-accent);color:#fff;outline:0;}
+.preview-tabbed-layout #adminTools .side-synth-actions{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px;margin-top:12px;}
+.preview-tabbed-layout #adminTools .side-synth-actions button{min-height:48px;margin:0;padding:4px;font-size:15px;}
 .side-synth-note{min-height:22px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.5;white-space:pre-line;}
+@media(max-width:599px){
+ .preview-tabbed-layout #adminTools .side-synth .look-options{gap:12px;}
+ .preview-tabbed-layout #adminTools .side-synth .look-group{grid-template-columns:minmax(0,1fr);gap:5px;}
+ .preview-tabbed-layout #adminTools .side-synth .look-group[aria-label="英文聲音"] .look-choices{grid-auto-flow:row;grid-template-columns:1fr 1fr;}
+ .preview-tabbed-layout #adminTools .side-synth-actions{grid-template-columns:1fr 1fr;}
+ .preview-tabbed-layout #adminTools .side-synth-actions #voiceSynthApply{grid-column:1 / -1;}
+}

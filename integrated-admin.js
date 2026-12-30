@@ -197,7 +197,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.14.0';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.14.1';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
@@ -250,8 +250,37 @@
    playersPane.querySelector('#adminPlayersBody').insertBefore(playerGrid,playersPane.querySelector('#playerDetailView'));
    ['#playerDetailView','#gamesDetailView'].forEach(function(sel){var n=playersPane.querySelector(sel);if(n)n.hidden=true;});
   }
-  if(useSideMenu)buildSideMenu();
+  if(useSideMenu)buildSideMenu();else buildVoiceSynth(voice);
   showTab('today');window.StatusAdmin={showTab:showTab};
+  // Edge 合成選項：新 iPad 放在左側選單的「語音」，手機與電腦放在「語音」分頁；舊 iPad 沒有。
+  function buildVoiceSynth(place){
+   if(!window.__badmintonIpadV1.voiceSynthSupported())return;
+   function wrap(cls,nodes){var w=element('div',cls);nodes.forEach(function(n){w.appendChild(n);});return w;}
+   var synthApi=window.__badmintonIpadV1,synthDraft=synthApi.normalizeVoiceSynth(synthApi.getState().settings.voiceSynth),synthButtons=[],synthWorking=false;
+   var synthNote=element('div','side-synth-note');synthNote.id='voiceSynthNote';synthNote.setAttribute('role','status');
+   function synthReport(text){synthNote.textContent=text;}
+   function synthGroup(field,title){
+    var row=wrap('look-choices',synthApi.voiceSynthChoices[field].map(function(choice){
+     var b=element('button','look-choice',choice[1]);b.type='button';b.setAttribute('data-synth',field+':'+choice[0]);
+     b.onclick=function(){synthDraft[field]=choice[0];synthReport('');refreshSynth();};synthButtons.push({button:b,field:field,id:choice[0]});return b;
+    })),group=wrap('look-group',[element('div','look-group-title',title),row]);
+    group.setAttribute('role','group');group.setAttribute('aria-label',title);return group;
+   }
+   function synthButton(id,text,cls,run){var b=element('button',cls,text);b.type='button';b.id=id;b.onclick=function(){if(synthWorking)return;synthWorking=true;refreshSynth();Promise.resolve(run()).catch(function(err){console.error(err);synthReport('沒有完成，請再試一次。');}).then(function(){synthWorking=false;refreshSynth();});};return b;}
+   var synthZh=synthButton('voiceSynthPreviewZh','試聽中文','',function(){return synthApi.previewVoiceSynth(synthDraft,'zh-TW',synthReport);});
+   var synthEn=synthButton('voiceSynthPreviewEn','試聽英文','',function(){return synthApi.previewVoiceSynth(synthDraft,'en-US',synthReport);});
+   var synthApply=synthButton('voiceSynthApply','套用並重新合成','primary',function(){return synthApi.applyVoiceSynth(synthDraft,synthReport);});
+   function refreshSynth(){
+    var saved=synthApi.normalizeVoiceSynth(synthApi.getState().settings.voiceSynth),same=true;
+    synthButtons.forEach(function(item){item.button.setAttribute('aria-pressed',String(synthDraft[item.field]===item.id));item.button.disabled=synthWorking;if(saved[item.field]!==synthDraft[item.field])same=false;});
+    synthZh.disabled=synthEn.disabled=synthWorking;synthApply.disabled=synthWorking||same;
+    synthApply.textContent=synthWorking?'處理中…':same?'目前使用中':'套用並重新合成';
+   }
+   var synthCard=wrap('status-info-card side-look side-synth',[element('h3','status-info-title','合成選項'),element('p','side-note','Edge 固定語音的聲音。先試聽，滿意再套用；需要網路，全部合成好才會換。'),
+    wrap('look-options',[synthGroup('zhVoice','中文聲音'),synthGroup('zhRate','中文語速'),synthGroup('enVoice','英文聲音'),synthGroup('enRate','英文語速'),synthGroup('pitch','音調')]),
+    wrap('side-synth-actions',[synthZh,synthEn,synthApply]),synthNote]);synthCard.setAttribute('aria-label','合成選項');place.appendChild(synthCard);
+   refreshSynth();
+  }
   // 只搬動既有的卡片與按鈕，事件與設定都沿用原本的。
   function buildSideMenu(){
    var byId=function(id){return document.getElementById(id);},pages={},columns={},buttons={};
@@ -289,32 +318,7 @@
    sideCard(columns.roster[0],'全部場次',[element('p','side-note','所有人的場次改成 0，人留在原位。'),byId('resetAllGamesBtn')],'side-danger');
    // 語音、場地
    pages.voice.appendChild(voice);
-   if(window.__badmintonIpadV1.voiceSynthSupported()){
-    var synthApi=window.__badmintonIpadV1,synthDraft=synthApi.normalizeVoiceSynth(synthApi.getState().settings.voiceSynth),synthButtons=[],synthWorking=false;
-    var synthNote=element('div','side-synth-note');synthNote.id='voiceSynthNote';synthNote.setAttribute('role','status');
-    function synthReport(text){synthNote.textContent=text;}
-    function synthGroup(field,title){
-     var row=wrap('look-choices',synthApi.voiceSynthChoices[field].map(function(choice){
-      var b=element('button','look-choice',choice[1]);b.type='button';b.setAttribute('data-synth',field+':'+choice[0]);
-      b.onclick=function(){synthDraft[field]=choice[0];synthReport('');refreshSynth();};synthButtons.push({button:b,field:field,id:choice[0]});return b;
-     })),group=wrap('look-group',[element('div','look-group-title',title),row]);
-     group.setAttribute('role','group');group.setAttribute('aria-label',title);return group;
-    }
-    function synthButton(id,text,cls,run){var b=element('button',cls,text);b.type='button';b.id=id;b.onclick=function(){if(synthWorking)return;synthWorking=true;refreshSynth();Promise.resolve(run()).catch(function(err){console.error(err);synthReport('沒有完成，請再試一次。');}).then(function(){synthWorking=false;refreshSynth();});};return b;}
-    var synthZh=synthButton('voiceSynthPreviewZh','試聽中文','',function(){return synthApi.previewVoiceSynth(synthDraft,'zh-TW',synthReport);});
-    var synthEn=synthButton('voiceSynthPreviewEn','試聽英文','',function(){return synthApi.previewVoiceSynth(synthDraft,'en-US',synthReport);});
-    var synthApply=synthButton('voiceSynthApply','套用並重新合成','primary',function(){return synthApi.applyVoiceSynth(synthDraft,synthReport);});
-    function refreshSynth(){
-     var saved=synthApi.normalizeVoiceSynth(synthApi.getState().settings.voiceSynth),same=true;
-     synthButtons.forEach(function(item){item.button.setAttribute('aria-pressed',String(synthDraft[item.field]===item.id));item.button.disabled=synthWorking;if(saved[item.field]!==synthDraft[item.field])same=false;});
-     synthZh.disabled=synthEn.disabled=synthWorking;synthApply.disabled=synthWorking||same;
-     synthApply.textContent=synthWorking?'處理中…':same?'目前使用中':'套用並重新合成';
-    }
-    sideCard(pages.voice,'合成選項',[element('p','side-note','Edge 固定語音的聲音。先試聽，滿意再套用；需要網路，全部合成好才會換。'),
-     wrap('look-options',[synthGroup('zhVoice','中文聲音'),synthGroup('zhRate','中文語速'),synthGroup('enVoice','英文聲音'),synthGroup('enRate','英文語速'),synthGroup('pitch','音調')]),
-     wrap('side-synth-actions',[synthZh,synthEn,synthApply]),synthNote],'side-look side-synth');
-    refreshSynth();
-   }
+   buildVoiceSynth(pages.voice);
    sideCard(columns.courts[0],'場地與預備區',[courtModes,nextCounts]);
    sideCard(columns.courts[1],'場地名稱',[byId('courtLabelControls'),byId('saveCourtLabelsBtn')]);
    columns.courts[0].appendChild(existing('手機遙控'));
