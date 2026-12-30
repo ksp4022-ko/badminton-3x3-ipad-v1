@@ -301,3 +301,84 @@ body.console-alpha .preview-tabbed-layout #panelTitle::after{content:'ALPHA';dis
 .status-remote-status[data-status="error"]{color:#b91c1c;}
 .preview-tabbed-layout #adminTools .status-remote-btn{min-height:44px;padding:8px 16px;border-radius:8px;border:0;background:#0f766e;color:#fff;font-size:15px;font-weight:700;}
 .preview-tabbed-layout #adminTools .status-remote-btn.secondary{background:#e2e8f0;color:#0f172a;}
+/* 內容很長時，標題列與已選球員列不可被壓扁。 */
+.preview-tabbed-layout.admin-v2 .panel-head,.preview-tabbed-layout.admin-v2 .selected-admin-bar{flex:none;}
+/* 2.12.0 左側選單控制台：只在新 iPad（integrated-admin.js buildSideMenu 加上 .side-menu-layout）。 */
+.side-menu-layout{--side-accent:#2563eb;}
+html.theme-a .side-menu-layout,html.theme-d .side-menu-layout,html.theme-e .side-menu-layout{--side-accent:#ea580c;}
+html.theme-b .side-menu-layout{--side-accent:#0369a1;}
+html.theme-c .side-menu-layout{--side-accent:#f97316;}
+html.theme-f .side-menu-layout{--side-accent:#d97706;}
+.side-menu-layout.admin-v2 .selected-admin-bar{width:auto;max-width:none;margin:8px max(14px,var(--safe-right)) 0 max(14px,var(--safe-left));border-radius:12px;}
+.side-menu-layout.admin-v2 .selected-admin-bar:not(.has-selected){display:flex;justify-content:center;min-height:36px;padding:4px 14px;}
+.side-menu-layout.admin-v2 .selected-admin-bar:not(.has-selected) .selected-admin-line{flex:none;}
+.side-menu-layout.admin-v2 .selected-admin-bar .selected-admin-empty{font-size:15px;}
+html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var(--safe-left));padding-right:max(14px,var(--safe-right));}
+.side-layout{display:grid;grid-template-columns:148px minmax(0,1fr);gap:14px;align-items:start;padding-top:12px;}
+.side-menu-layout #adminTools .side-nav{position:sticky;top:12px;display:grid;gap:6px;padding:10px;}
+.side-menu-layout #adminTools .side-nav button{min-height:52px;padding:8px 14px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:18px;font-weight:700;text-align:left;}
+.side-menu-layout #adminTools .side-nav button[aria-pressed="true"]{background:var(--side-accent);color:#fff;}
+.side-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;}
+.side-menu-layout #adminTools .side-page>*{margin:0;}
+#adminTools .side-page>.side-column:empty{display:none;}
+.side-column{display:grid;gap:14px;min-width:0;}
+.side-menu-layout #adminTools .side-column>*{margin:0;}
+#sidePagevoice>.preview-voice-grid,#sidePagelook>*{grid-column:1 / -1;}
+.side-menu-layout.admin-v2 #adminSection,.side-menu-layout.admin-v2 #adminTools{width:100%!important;max-width:none!important;}
+.side-menu-layout .admin-version-footer{display:none;}
+.side-menu-layout #adminTools .status-remote-btn{min-height:48px;padding:8px 16px;border:1px solid rgba(100,116,139,.5);}
+.side-menu-layout #adminTools .side-page .status-info-card>button,.side-menu-layout #adminTools .side-page .status-info-card>.preview-secondary-actions,.side-menu-layout #adminTools .side-pair,.side-menu-layout #adminTools .side-selected-tools>*{width:100%;margin:0 0 10px;min-height:48px;}
+.side-menu-layout #adminTools .side-page .status-info-card>:last-child{margin-bottom:0;}
+.side-menu-layout #adminTools .side-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.side-menu-layout #adminTools .side-pair button{width:100%;margin:0;min-height:48px;}
+.side-menu-layout #adminTools .side-page #previewGatheringBtn{display:flex;width:100%;justify-content:center;font-size:17px;}
+.side-menu-layout #previewGatheringBtn .status-start-text{display:inline!important;}
+.side-menu-layout #adminTools .side-page #resetTodayBtn{width:100%;min-height:48px;}
+.side-menu-layout #adminTools .side-page .status-games-row{grid-template-columns:1fr 1fr 1.7fr;}
+.side-menu-layout #adminTools .side-page #updateTodayRosterBtn{margin:0 0 10px;font-size:inherit;}
+.side-menu-layout #adminTools .side-summary{margin:0 0 12px;font-size:16px;font-weight:700;line-height:1.5;}
+.side-menu-layout #adminTools .side-note{display:block;margin:0 0 12px;font-size:14px;font-weight:400;line-height:1.5;}
+.side-menu-layout #adminTools .side-page .status-next-step{padding:14px;}
+.side-menu-layout #adminTools .side-page label>select#statusArrangeMode{display:block;width:100%;min-height:48px;margin:8px 0 12px;}
+.side-menu-layout #adminTools .side-colors #sharedColorLabel{margin:0 0 8px;}
+.side-menu-layout #adminTools .side-colors{margin:12px 0;}
+.side-menu-layout #adminTools .side-colors #newPlayerColorGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0;overflow:visible;}
+.side-menu-layout #adminTools .side-colors .color-swatch{width:100%;min-height:44px;}
+.side-menu-layout #adminTools .side-colors .color-swatch.active{transform:none;box-shadow:0 0 0 2px #18202d;}
+/* 開關：整列可按，右邊是撥動開關。 */
+.side-menu-layout #adminTools .status-single-toggle{margin:0 0 6px;}
+.side-menu-layout #adminTools .side-page .status-toggle{position:relative;display:block;width:100%;min-height:48px;padding:4px 66px 4px 0;background:transparent!important;color:inherit!important;text-align:left;font-size:16px;font-weight:700;}
+.side-menu-layout .status-toggle::before{content:'';position:absolute;right:0;top:50%;width:54px;height:32px;margin-top:-16px;border-radius:99px;background:#94a3b8;transition:background-color .15s;}
+.side-menu-layout .status-toggle::after{content:'';position:absolute;right:25px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s;}
+.side-menu-layout .status-toggle[aria-pressed="true"]::before{background:var(--side-accent);}
+.side-menu-layout .status-toggle[aria-pressed="true"]::after{transform:translateX(22px);}
+#adminTools .side-page [aria-label="上場效果"]{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 24px;}
+#adminTools .side-page [aria-label="上場效果"]>.status-info-title{grid-column:1 / -1;}
+.side-menu-layout #adminTools .side-effect .effect-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+/* 外觀：每個項目一列，標題在左、選項在右。 */
+.side-menu-layout #adminTools .side-look .status-theme-options{grid-template-columns:repeat(4,minmax(0,1fr));}
+.side-menu-layout #adminTools .side-look .status-theme-option{flex-direction:column;justify-content:center;gap:4px;min-height:56px;padding:6px 4px;font-size:13px;text-align:center;}
+.side-look .look-options{gap:5px;margin-top:10px;}
+.side-look .look-group{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px;}
+.side-look .look-group-title{margin:0;}
+.side-menu-layout #adminTools .side-look .look-choices{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:3px;border-radius:10px;background:rgba(148,163,184,.2);}
+.side-menu-layout #adminTools .side-look .look-choice{min-height:44px;margin:0;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:14px;}
+.side-menu-layout #adminTools .side-look .look-choice[aria-pressed="true"]{background:var(--side-accent);color:#fff;outline:0;}
+.side-look .look-preview{height:116px;}
+.side-menu-layout #adminTools .side-name-group .player-text-grid{margin:0;padding:0;background:none;gap:8px;}
+.side-menu-layout #adminTools .side-name-group label{display:none;}
+.side-menu-layout #adminTools .side-name-group select{width:100%;min-height:44px;margin:0;}
+.side-menu-layout #adminTools .side-selected-tools>:last-child{margin-bottom:0;}
+@media(orientation:landscape){
+ .side-look{column-count:2;column-gap:24px;}
+ .side-look .look-options{display:block;margin-top:10px;}
+ .side-look .look-group,.side-look .look-preview,.side-look .status-theme-options{break-inside:avoid;margin-bottom:5px;}
+ .side-menu-layout #adminTools .side-look .status-theme-option{font-size:12.5px;padding:6px 1px;}
+}
+@media(max-width:699px){
+ .side-layout,.side-page,#adminTools .side-page [aria-label="上場效果"]{grid-template-columns:minmax(0,1fr);}
+ .side-menu-layout #adminTools .side-effect .effect-grid{grid-template-columns:1fr 1fr;}
+ .side-menu-layout #adminTools .side-nav{grid-template-columns:repeat(6,minmax(0,1fr));top:0;z-index:5;gap:2px;padding:4px;}
+ .side-menu-layout #adminTools .side-nav button{padding:4px 0;font-size:16px;text-align:center;}
+}
+@media(prefers-reduced-motion:reduce){.side-menu-layout .status-toggle::before,.side-menu-layout .status-toggle::after{transition:none;}}

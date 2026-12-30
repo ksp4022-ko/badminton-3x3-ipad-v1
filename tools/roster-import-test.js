@@ -87,7 +87,8 @@ async function run(browser, version) {
   await page.evaluate(() => { const api = window.__badmintonIpadV1; api.openPanel(); document.getElementById('adminPasswordInput').value = api.getState().settings.adminPassword; });
   if (await page.isVisible('#adminLoginBtn')) await page.click('#adminLoginBtn');
   await page.waitForTimeout(300);
-  if (await page.locator('#statusTabsettings').count()) { await page.click('#statusTabsettings'); await page.evaluate(() => { const b = document.getElementById('importV10Btn'); for (const t of document.querySelectorAll('[id^=statusSetting]')) { if (b.offsetParent) break; t.click(); } }); }
+  if (await page.locator('#sideMenuroster').count()) await page.click('#sideMenuroster');
+  else if (await page.locator('#statusTabsettings').count()) { await page.click('#statusTabsettings'); await page.evaluate(() => { const b = document.getElementById('importV10Btn'); for (const t of document.querySelectorAll('[id^=statusSetting]')) { if (b.offsetParent) break; t.click(); } }); }
   assert(!(await page.content()).includes('更新日安名單'));
   await page.locator('#importV10Btn').scrollIntoViewIfNeeded(); await shot('v10-0');
   await page.tap('#importV10Btn');

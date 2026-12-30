@@ -74,6 +74,8 @@
   var panel=document.getElementById('floatPanel');panel.classList.add('preview-tabbed-layout');
   var tabs=element('nav','status-tabs');tabs.id='statusAdminTabs';tabs.setAttribute('aria-label','控制台分類');
   var tabEntries=[],route='today',settingsRoute='courts',panes={};
+  // 新 iPad：左側選單版面；其他裝置維持上方分頁。
+  var useSideMenu=document.documentElement.classList.contains('modernIpad'),sideRoute=null,refreshSide=null;
   entries.forEach(function(entry){panes[entry.pane.getAttribute('data-preview-category')]=entry.pane;});
   [['today','聚會'],['players','球員'],['voice','語音'],['settings','設定']].forEach(function(item){
    var button=element('button','',item[1]);button.type='button';button.id='statusTab'+item[0];button.onclick=function(){showTab(item[0]);};tabs.appendChild(button);tabEntries.push({key:item[0],button:button});
@@ -120,8 +122,10 @@
    [['roster','名單'],['voice','音源'],['courts','場地']].forEach(function(item){var tile=document.getElementById('statusTile'+item[0]),label=item[1]+'：'+(metricValues[item[0]].getAttribute('aria-label')||metricValues[item[0]].textContent);if(tile.getAttribute('aria-label')!==label)tile.setAttribute('aria-label',label);});
    modeSelect.value=!state.settings.autoArrangeMode?'free':state.settings.rotateGroups?'rotate':'auto';
    var body=call.querySelector('#autoCallBody');textIfChanged(voiceLink,body.classList.contains('mode-edge')?'Edge 固定語音':body.classList.contains('mode-browser')?'網頁合成語音':body.classList.contains('mode-checking')?'檢查中…':'關閉');
+   if(refreshSide)refreshSide(state,count,courtCount,nextCount,source,!!first);
   }
   function showTab(key){
+   if(sideRoute){sideRoute(key==='players'?'roster':key==='settings'?(settingsRoute==='courts'?'courts':'system'):key);return;}
    route=key;home.hidden=key==='players'||key==='settings';detail.hidden=!home.hidden;top.hidden=key!=='today';voice.hidden=key!=='voice';settingsNav.hidden=key!=='settings';
    Object.keys(panes).forEach(function(p){panes[p].hidden=!(key==='players'&&p==='players'||key==='settings'&&p===settingsRoute);});
    tabEntries.forEach(function(item){item.button.setAttribute('aria-current',item.key===key?'page':'false');});
@@ -144,7 +148,7 @@
    var label=row.querySelector('.compact-row-label').textContent,button=element('button','status-toggle');button.type='button';button.setAttribute('aria-label',label);button.setAttribute('data-setting-label',label);
    original.forEach(function(b){b.hidden=true;});row.querySelector('.compact-row-label').hidden=true;row.appendChild(button);
    function selected(){return original[1].classList.contains('active')||original[1].getAttribute('aria-pressed')==='true';}
-   function refresh(){var on=selected(),helpers=window.__badmintonIpadV1.getState().settings.helperTextEnabled!==false;button.setAttribute('aria-pressed',String(on));button.disabled=original[1].disabled;button.textContent=(helpers&&on?'✓ ':'')+label+(helpers?(on?'・已開啟':'・已關閉'):'');}
+   function refresh(){var on=selected(),helpers=window.__badmintonIpadV1.getState().settings.helperTextEnabled!==false;button.setAttribute('aria-pressed',String(on));button.disabled=original[1].disabled;button.textContent=useSideMenu?label:(helpers&&on?'✓ ':'')+label+(helpers?(on?'・已開啟':'・已關閉'):'');}
    button.onclick=function(){original[selected()?0:1].click();settingToggles.forEach(function(refresh){refresh();});};
    var observer=new MutationObserver(refresh);original.forEach(function(b){observer.observe(b,{attributes:true,attributeFilter:['class','aria-pressed','disabled']});});settingToggles.push(refresh);row.classList.add('status-single-toggle');refresh();
   });
@@ -193,7 +197,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.11.0';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.12.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
@@ -246,7 +250,75 @@
    playersPane.querySelector('#adminPlayersBody').insertBefore(playerGrid,playersPane.querySelector('#playerDetailView'));
    ['#playerDetailView','#gamesDetailView'].forEach(function(sel){var n=playersPane.querySelector(sel);if(n)n.hidden=true;});
   }
+  if(useSideMenu)buildSideMenu();
   showTab('today');window.StatusAdmin={showTab:showTab};
+  // 只搬動既有的卡片與按鈕，事件與設定都沿用原本的。
+  function buildSideMenu(){
+   var byId=function(id){return document.getElementById(id);},pages={},columns={},buttons={};
+   var layout=element('div','side-layout'),menu=element('nav','side-nav status-info-card'),content=element('div','side-pages');
+   panel.classList.add('side-menu-layout');menu.id='sideMenu';menu.setAttribute('aria-label','控制台分類');
+   [['today','聚會'],['roster','名單'],['voice','語音'],['courts','場地'],['look','外觀'],['system','系統']].forEach(function(item){
+    var b=element('button','',item[1]);b.type='button';b.id='sideMenu'+item[0];b.onclick=function(){sideRoute(item[0]);};menu.appendChild(b);buttons[item[0]]=b;
+    var page=element('div','side-page');page.id='sidePage'+item[0];content.appendChild(page);pages[item[0]]=page;
+    columns[item[0]]=[page.appendChild(element('div','side-column')),page.appendChild(element('div','side-column'))];
+   });
+   // 先放進頁面，後面才能用 id 找到搬過來的按鈕。
+   layout.appendChild(menu);layout.appendChild(content);tools.insertBefore(layout,tabs);
+   function sideCard(place,title,nodes,cls){
+    var c=element('section','status-info-card'+(cls?' '+cls:''));c.setAttribute('aria-label',title);c.appendChild(element('h3','status-info-title',title));
+    nodes.forEach(function(n){if(n)c.appendChild(n);});place.appendChild(c);return c;
+   }
+   function wrap(cls,nodes){var w=element('div',cls);nodes.forEach(function(n){if(n)w.appendChild(n);});return w;}
+   function row(name){var b=display.querySelector('.status-toggle[data-setting-label="'+name+'"]');return b&&b.closest('.compact-state-row');}
+   function existing(name){return display.querySelector('.status-info-card[aria-label="'+name+'"]');}
+   // 聚會
+   var line=element('p','side-summary');line.id='sideSummary';line.setAttribute('aria-live','polite');
+   sideCard(columns.today[0],'目前聚會',[line,nextStep,start]);
+   sideCard(columns.today[1],'排場',[modeField,actions,byId('matchHistoryBtn')]);
+   sideCard(columns.today[0],'重新開始',[element('p','side-note','所有人回到休息區，場次歸零，對戰組合重新計算。'),byId('resetTodayBtn')],'side-danger');
+   // 名單
+   update.hidden=false;update.textContent='編輯今日名單';
+   var pasteNote=byId('adminDataBody').querySelector('.help')||element('p','','貼上名單會清空目前場上與預備區，球員回到休息區。');pasteNote.classList.add('side-note');
+   sideCard(columns.roster[0],'名單來源',[byId('importV10Btn'),update,wrap('side-pair',[byId('exportBackupBtn'),byId('importBackupBtn')]),pasteNote]);
+   var colorLabel=byId('sharedColorLabel'),colorBox=wrap('side-colors',[colorLabel,byId('newPlayerColorGrid')]);colorLabel.classList.remove('status-info-title');
+   var addCard=sideCard(columns.roster[1],'新增球員',[byId('newPlayerInput').parentNode,colorBox]);
+   byId('zeroPlayerBtn').textContent='場次歸零';
+   var pickHint=element('p','side-note','還沒選球員。請按「返回排場」點一位球員，再回到這裡修改。');
+   var pickTools=wrap('side-selected-tools',[byId('renamePlayerInput').parentNode,byId('plusGameBtn').parentNode,byId('deletePlayerBtn')]);
+   var pickCard=sideCard(columns.roster[1],'已選球員',[pickHint,pickTools]);
+   sideCard(columns.roster[0],'全部場次',[element('p','side-note','所有人的場次改成 0，人留在原位。'),byId('resetAllGamesBtn')],'side-danger');
+   // 語音、場地
+   pages.voice.appendChild(voice);
+   sideCard(columns.courts[0],'場地與預備區',[courtModes,nextCounts]);
+   sideCard(columns.courts[1],'場地名稱',[byId('courtLabelControls'),byId('saveCourtLabelsBtn')]);
+   columns.courts[0].appendChild(existing('手機遙控'));
+   // 外觀
+   var lookCard=existing('系統配色');lookCard.classList.add('side-look');pages.look.appendChild(lookCard);
+   var nameFields=existing('球員姓名').querySelector('.player-text-grid');nameFields.classList.add('look-choices');
+   byId('playerNameScaleSelect').setAttribute('aria-label','球員姓名大小');byId('playerNameFontSelect').setAttribute('aria-label','字體');
+   var nameGroup=wrap('look-group side-name-group',[element('div','look-group-title','球員姓名'),nameFields]);lookBox.appendChild(nameGroup);
+   sideCard(pages.look,'上場效果',[wrap('side-effect',[row('視覺提醒'),existing('上場提示').querySelector('.effect-grid')]),wrap('side-effect',[row('上場動畫'),moduleFields])]);
+   // 系統
+   sideCard(columns.system[0],'操作與提示',[row('按住拖動貼紙'),row('手動移動動畫'),row('輔助文字'),row('直屏管理員模式')]);
+   sideCard(columns.system[1],'版本與紀錄',[byId('checkUpdateBtn'),byId('exportLogBtn')]);
+   sideCard(columns.system[1],'清空全部',[element('p','side-note','刪除所有球員與紀錄，場地、外觀等設定也會變回預設。'),byId('clearAllBtn')],'side-danger');
+   [tabs,home,detail].forEach(function(n){n.hidden=true;});
+   var nameNode=byId('selectedAdminName');
+   function refreshSelected(){
+    var on=nameNode.classList.contains('show');byId('selectedAdminBar').classList.toggle('has-selected',on);
+    pickHint.hidden=on;pickTools.hidden=!on;
+    if(on&&colorBox.parentNode!==pickTools){pickTools.insertBefore(colorBox,pickTools.children[1]);columns.roster[1].insertBefore(pickCard,addCard);}
+    if(!on&&colorBox.parentNode!==addCard){addCard.appendChild(colorBox);columns.roster[1].appendChild(pickCard);}
+   }
+   new MutationObserver(refreshSelected).observe(nameNode,{attributes:true,attributeFilter:['class']});refreshSelected();
+   refreshSide=function(state,count,courtCount,nextCount,source,pending){
+    textIfChanged(line,(count?count+' 人':'尚無名單')+'・'+courtCount+' 面場・預備 '+nextCount+' 組・音源'+(/Missing/.test(source)?'不足':/Ready/.test(source)?' Ready':'檢查中'));nextStep.hidden=!pending;
+   };
+   sideRoute=function(key){
+    route=key;Object.keys(pages).forEach(function(k){pages[k].hidden=k!==key;buttons[k].setAttribute('aria-pressed',String(k===key));if(k===key)buttons[k].setAttribute('aria-current','page');else buttons[k].removeAttribute('aria-current');});
+    document.querySelector('#floatPanel .panel-body').scrollTop=0;refreshSession();
+   };
+  }
  }
  if(location.search.indexOf('admin-compare=1')>=0){
   var compareCss=document.createElement('link');compareCss.rel='stylesheet';compareCss.href='./admin-compare.css?v=20261012';document.head.appendChild(compareCss);

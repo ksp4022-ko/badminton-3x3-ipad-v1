@@ -1032,7 +1032,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.11.0';
+  const APP_VERSION = '2.12.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -3185,7 +3185,7 @@
   }
 
   async function clearAll(){
-    const ok = await confirmDialog('清空全部資料','這會刪除所有球員與紀錄。建議先匯出球員名單 JSON。是否繼續？','');
+    const ok = await confirmDialog('清空全部資料','這會刪除所有球員與紀錄，場地、外觀等設定也會變回預設。建議先用「複製名單」備份。是否繼續？','');
     if(!ok) return;
     const ok2 = await confirmDialog('再次確認','真的要清空全部資料？此動作無法復原。','');
     if(!ok2) return;
@@ -6177,12 +6177,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.11.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.11.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.11.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.12.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.12.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.12.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.11.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.12.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

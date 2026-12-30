@@ -23,7 +23,7 @@ const seed = (page, total, courts, look) => page.evaluate(([total, courts, look]
   api.setState(st); api.applyBoardLook();
 }, [total, courts, look]);
 const looks = (page) => page.evaluate(() => document.documentElement.className.split(' ').filter((c) => c.startsWith('look')).sort().join(' '));
-const login = async (page) => { await page.evaluate(() => { window.__badmintonIpadV1.openPanel(); document.getElementById('adminPasswordInput').value = window.__badmintonIpadV1.getState().settings.adminPassword; }); if (await page.isVisible('#adminLoginBtn')) await page.click('#adminLoginBtn'); await page.click('#statusTabsettings'); await page.click('#statusSettingsettings'); };
+const login = async (page) => { await page.evaluate(() => { window.__badmintonIpadV1.openPanel(); document.getElementById('adminPasswordInput').value = window.__badmintonIpadV1.getState().settings.adminPassword; }); if (await page.isVisible('#adminLoginBtn')) await page.click('#adminLoginBtn'); if (await page.locator('#sideMenulook').count()) await page.click('#sideMenulook'); else { await page.click('#statusTabsettings'); await page.click('#statusSettingsettings'); } };
 const pick = (page, key) => page.click('.look-choice[data-look="' + key + '"]');
 const layoutProblems = (page) => page.evaluate(() => {
   const R = (e) => e.getBoundingClientRect(), out = [], cards = [...document.querySelectorAll('#appShell .zone-card')], bar = document.getElementById('floatingGroup');
