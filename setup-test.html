@@ -4,7 +4,7 @@
   <header><button id="gf-back" aria-label="返回"><i data-lucide="chevron-left" aria-hidden="true"></i>返回</button><h2>新聚會</h2><span id="gf-progress">1 / 5</span></header>
   <div class="gf-track" aria-hidden="true"><span></span></div>
   <main>
-    <section data-step="0"><div class="gf-roster-title"><h3>今日名單</h3><span id="gf-count">6 位成員</span><span id="gf-line-help">· 一行一位</span></div><textarea id="gf-roster" aria-label="今日名單，一行一人" rows="6">柔伊
+    <section data-step="0"><div class="gf-roster-title"><h3>今日名單</h3><span id="gf-count">6 位成員</span><span id="gf-line-help">· 一行一位</span><button id="gf-import" disabled>由 V10 匯入</button></div><textarea id="gf-roster" aria-label="今日名單，一行一人" rows="6">柔伊
 Chris
 簡哥
 Bobo
@@ -34,6 +34,7 @@ Kevin
 #gathering-flow .gf-line{display:flex;justify-content:space-between;color:#b7c0cd;font-size:13px;margin-top:6px;}
 #gathering-flow .gf-roster-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
 #gathering-flow .gf-roster-title h3{margin:0 8px 0 0;}
+#gathering-flow #gf-import{margin-left:auto;align-self:center;padding:8px 16px;background:#356be0;color:#fff;}
 #gathering-flow .gf-roster-title>span{font-size:13px;color:#b7c0cd;}
 #gathering-flow #gf-swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:12px;}
 #gathering-flow #gf-swatches button{padding:6px;background:transparent;display:flex;justify-content:center;align-items:center;}
@@ -118,7 +119,7 @@ engine.onload=function(){
  active.forEach(function(p){p.zone='rest';p.slot=null;});api.setState(baseline);
  var browserSelects=q('gf-browser').querySelectorAll('select');['zhVoiceSelect','enVoiceSelect','voiceRateSelect','voicePitchSelect'].forEach(function(id,i){var source=engine.contentDocument.getElementById(id);if(source){browserSelects[i].innerHTML=source.innerHTML;browserSelects[i].value=source.value;}});
  q('gf-voice').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));});q('gf-courts').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(Number(b.dataset.courts)===s.count));});q('gf-arrange').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.arrange===s.arrange));});
- s.busy=false;roster();render();notice(FORMAL?'':'測試資料獨立保存，不影響正式聚會');
+ s.busy=false;q('gf-import').disabled=!api.pickRosterNames;roster();render();notice(FORMAL?'':'測試資料獨立保存，不影響正式聚會');
 };
 function homeUrl(){return FORMAL?'./index.html':'./index.html?debug=1&setup-test=1'+(location.search.indexOf('integrated=1')>=0?'&ui-preview=1':'')+(location.search.indexOf('admin-compare=1')>=0?'&admin-compare=1':'');}
 engine.src=FORMAL?'./index.html?debug=1':'./index.html?debug=1&setup-test=1'+(location.search.indexOf('integrated=1')>=0?'&ui-preview=1':'')+(location.search.indexOf('admin-compare=1')>=0?'&admin-compare=1':'');
@@ -145,6 +146,11 @@ function courts(){q('gf-labels').innerHTML='';for(var i=0;i<s.count;i++){var l=d
 function summary(){q('gf-summary').innerHTML='';[['球員',s.names.length+' 位'],['語音',s.mode==='edge'?'Edge · 本機音源 Ready':s.mode==='browser'?'網頁合成語音':'關閉'],['場地',s.labels.slice(0,s.count).join('、')],['預備區',s.next+' 組'],['排場',s.arrange==='auto'?'自動排場':s.arrange==='rotate'?'輪換拆組':'自由暢打'],['初始位置',s.fill==='rest'?'休息區':'隨機填滿']].forEach(function(pair){var row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=pair[0];dd.textContent=pair[1];row.appendChild(dt);row.appendChild(dd);q('gf-summary').appendChild(row);});}
 function render(){r.querySelectorAll('[data-step]').forEach(function(x){x.hidden=Number(x.dataset.step)!==s.step;});q('gf-progress').textContent=(s.step+1)+' / 5';r.querySelector('.gf-track span').style.width=((s.step+1)*20)+'%';q('gf-back').disabled=s.busy||s.complete;q('gf-previous').hidden=s.step===0||s.complete;q('gf-previous').disabled=s.busy;q('gf-forward').textContent=['確認名單，下一步','音源就緒，下一步','確認場地，下一步','確認排場，下一步','確認並開始'][s.step];q('gf-forward').hidden=s.complete;notice('');if(s.step===1||s.step===2)voice();else q('gf-forward').disabled=s.busy;if(s.step===2)courts();if(s.step===4)summary();}
 colors.forEach(function(color,i){var b=document.createElement('button');b.setAttribute('aria-label','色票 '+(i+1));b.setAttribute('aria-pressed',String(i===0));var sw=document.createElement('span');sw.className='gf-swatch';sw.style.background=color;sw.textContent=i===0?'✓':'';b.appendChild(sw);b.onclick=function(){s.color=color;if(s.selected)s.cards[s.selected]=color;swatches();roster();};q('gf-swatches').appendChild(b);});
+q('gf-import').onclick=function(){
+ if(s.busy||!api||!api.pickRosterNames)return;
+ engine.style.display='block';
+ api.pickRosterNames(function(list){engine.style.display='none';if(!list)return;q('gf-roster').value=list.join('\n');s.selected=null;roster();notice('已填入 '+list.length+' 人，可以再增減');});
+};
 q('gf-roster').oninput=roster;q('gf-apply').onclick=function(){names().forEach(function(n){s.cards[n]=s.color;});roster();notice('已套用今日所有人員');};
 function segment(id,key,attr){q(id).onclick=function(e){var b=e.target;if(!b.dataset[attr]||s.busy)return;s[key]=b.dataset[attr];q(id).querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});if(key==='mode')voice();};}
 segment('gf-voice','mode','mode');segment('gf-arrange','arrange','arrange');segment('gf-fill','fill','fill');

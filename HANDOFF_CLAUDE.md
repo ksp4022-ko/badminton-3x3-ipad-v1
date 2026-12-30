@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.9.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.10.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -241,6 +241,10 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 使用者定案：先選「場地＋星期＋時段」，再選日期、預覽，整份換掉（休息區、場次歸零、對戰紀錄重新開始）；只列開放報名的聚會；只匯入正取。
 - 組合由公開 API（`/api/v7-shuttle/sites/{kangxuan,rian}/events`）的聚會名稱與日期產生，時段會自動出現；新場地要加進 `ROSTER_SITES`。不需 V10 密碼。
 - 測試：`node tools/roster-import-test.js`。
+
+2.10.0 快速開場第 1 步「由 V10 匯入」：
+- 共用 index.html 的匯入流程（`api.pickRosterNames(done)`），在 iframe 內只顯示對話框（`html.rosterPickOnly`）；只把名字填進「今日名單」文字框，不直接換名單。
+- 「返回」沿用原本的還原；測試在 `tools/roster-import-test.js`。
 
 ## 檢查與發布
 

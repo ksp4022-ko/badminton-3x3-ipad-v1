@@ -1,6 +1,8 @@
 // 由 V10 匯入聚會人員：選場地＋時段 → 日期 → 預覽 → 整份換掉。用假 API；新舊 iPad 都測。
 const path = require('path');
 const assert = require('assert');
+const fs = require('fs');
+const http = require('http');
 const { chromium } = require('playwright');
 const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
 const UA = (v) => 'Mozilla/5.0 (iPad; CPU OS ' + v + ' like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1';
@@ -12,6 +14,51 @@ const EVENTS = {
 };
 const ROSTER = { event: EVENTS.rian[2], fixedConfirmed: [{ id: 'a', name: '阿德', orderNo: 2 }, { id: 'b', name: 'Tom', orderNo: 1 }], tempConfirmed: [{ id: 'c', name: '小美', orderNo: 3 }], fixedWaiting: [{ id: 'd', name: '候補人' }], tempWaiting: [], fixedLeave: [{ id: 'e', name: '請假人' }] };
 
+// 快速開場第 1 步也能匯入：只填文字框，走完流程才成為名單。
+async function quickStart(browser, version, origin) {
+  const tag = version.split('_')[0];
+  const context = await browser.newContext({ viewport: tag === 'phone' ? { width: 390, height: 844 } : { width: 1180, height: 820 }, isMobile: true, hasTouch: true, userAgent: UA(tag === 'phone' ? '18_6' : version) });
+  await context.route('**/api/v7-shuttle/**', (route) => {
+    const site = (/sites\/([^/]+)\/events/.exec(route.request().url()) || [])[1];
+    return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, data: site ? EVENTS[site] : ROSTER }) });
+  });
+  const page = await context.newPage(); page.setDefaultTimeout(12000); const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { if (window === window.top && !localStorage.getItem('badminton3x3.ipad.v1.state')) localStorage.setItem('badminton3x3.ipad.v1.state', JSON.stringify({ players: [{ id: 'one', name: 'Tom', zone: 'court1', slot: 1, games: 7, color: '#fecaca', isActive: true }, { id: 'two', name: '舊人', zone: 'rest', slot: null, games: 2, color: '#bfdbfe', isActive: true }], settings: { courtCount: 2, autoCallMode: 'off' } })); });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('badminton3x3.ipad.v1.state')).players.filter((p) => p.isActive !== false).map((p) => [p.name, p.zone, p.games]));
+  const open = async () => { await page.goto(origin + '/setup-test.html?formal=1'); await page.waitForFunction(() => !document.getElementById('gf-import').disabled); };
+  const shot = async (name) => { if (shots) await page.screenshot({ path: shots + '/quick-' + tag + '-' + name + '.png' }); };
+  const engine = page.frameLocator('#setup-engine');
+  const roster = page.locator('#gf-roster');
+  const fill = async () => {
+    await page.tap('#gf-import'); await engine.locator('.roster-combo').first().waitFor(); await shot('1');
+    await engine.locator('.roster-combo[data-combo="2"]').tap(); await engine.locator('#modalOkBtn').tap();
+    await engine.locator('.roster-preview').waitFor(); await shot('2');
+    assert.equal(await roster.inputValue(), 'Tom\n舊人');
+    await engine.locator('#modalOkBtn').tap(); await page.locator('#setup-engine').waitFor({ state: 'hidden' });
+    assert.equal(await roster.inputValue(), 'Tom\n阿德\n小美');
+  };
+  await open(); await shot('0');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  // 取消：名單不變，頁面可繼續操作。
+  await page.tap('#gf-import'); await engine.locator('.roster-combo').first().waitFor(); await engine.locator('#modalCancelBtn').tap();
+  await page.locator('#setup-engine').waitFor({ state: 'hidden' }); assert.equal(await roster.inputValue(), 'Tom\n舊人');
+  assert.equal(await page.evaluate(() => document.getElementById('setup-engine').contentDocument.documentElement.classList.contains('rosterPickOnly')), false);
+  // 匯入後返回：還原成進入前。
+  await fill(); assert.match(await page.locator('#gf-notice').innerText(), /已填入 3 人/); await shot('3');
+  await page.tap('#gf-back'); await page.waitForURL(/index\.html/);
+  assert.deepEqual(await saved(), [['Tom', 'court1', 7], ['舊人', 'rest', 2]]);
+  // 匯入、再加一人、走完：成為正式名單，場次歸零，原有的人保留顏色。
+  await open(); await fill(); await roster.fill('Tom\n阿德\n小美\n現場來'); await page.tap('#gf-forward');
+  await page.locator('section[data-step="1"]').waitFor(); await page.tap('#gf-voice button[data-mode="off"]');
+  for (const step of [2, 3, 4]) { await page.tap('#gf-forward'); await page.locator('section[data-step="' + step + '"]').waitFor(); }
+  await page.tap('#gf-forward'); await engine.locator('#modalMask.show').waitFor(); await engine.locator('#modalOkBtn').tap();
+  await page.waitForURL(/index\.html/);
+  assert.deepEqual((await saved()).sort(), [['Tom', 'rest', 0], ['阿德', 'rest', 0], ['小美', 'rest', 0], ['現場來', 'rest', 0]].sort());
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('badminton3x3.ipad.v1.state')).players.filter((p) => p.name === 'Tom')[0].color), '#fecaca');
+  assert.deepEqual(errors, []); await context.close(); console.log('PASS quick start V10 import ' + version);
+}
+
 async function run(browser, version) {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, userAgent: UA(version) });
   const requests = []; let mode = 'ok', release = null;
@@ -22,7 +69,7 @@ async function run(browser, version) {
     if (mode === 'slow') await new Promise((resolve) => { release = resolve; });
     return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, data: site ? EVENTS[site] : (u.pathname.includes('/k2/') ? { event: EVENTS.kangxuan[1], fixedConfirmed: [], tempConfirmed: [] } : ROSTER) }) });
   });
-  const page = await context.newPage(); const errors = [];
+  const page = await context.newPage(); page.setDefaultTimeout(12000); const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url); await page.waitForFunction(() => window.StatusAdmin || document.documentElement.classList.contains('legacyIpad'));
   await page.evaluate(() => {
@@ -70,6 +117,15 @@ async function run(browser, version) {
   await context.close(); console.log('PASS V10 roster import iOS ' + version);
 }
 (async () => {
+  const root = path.resolve(__dirname, '..');
+  const types = { '.js': 'application/javascript', '.html': 'text/html; charset=utf-8', '.css': 'text/css' };
+  const server = http.createServer((req, res) => {
+    const file = path.join(root, new URL(req.url, 'http://localhost').pathname);
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+    res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream'); res.end(fs.readFileSync(file));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
-  try { await Promise.all([run(browser, '18_6'), run(browser, '12_5_7')]); } finally { await browser.close(); }
+  try { await Promise.all([run(browser, '18_6'), run(browser, '12_5_7'), quickStart(browser, '18_6', origin), quickStart(browser, '12_5_7', origin), quickStart(browser, 'phone', origin)]); } finally { await browser.close(); server.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

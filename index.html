@@ -646,6 +646,9 @@
       width:100%;min-height:280px;border:1px solid #2e3442;border-radius:16px;
       padding:12px;background:#1e222b;color:#f5f7fa;font:18px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;
     }
+    html.rosterPickOnly,html.rosterPickOnly body{background:transparent!important;}
+    html.rosterPickOnly body>*:not(#modalMask){opacity:0!important;pointer-events:none!important;}
+    html.rosterPickOnly .portrait-warning{display:none!important;}
     .roster-combos{display:grid;gap:10px;margin-top:10px;}
     .roster-combo{display:block;width:100%;min-height:68px;padding:10px 14px;border:2px solid #cbd5e1;border-radius:14px;background:#fff;color:#0f172a;text-align:left;}
     .roster-combo strong{display:block;font-size:20px;line-height:1.35;}
@@ -1018,7 +1021,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.9.0';
+  const APP_VERSION = '2.10.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -4974,7 +4977,19 @@
 
   // 由 V10 匯入聚會人員：先選場地＋時段，再選日期、預覽正取名單。只列開放報名的聚會。
   let rosterFlow = 0;
-  function closeRosterDialog(){ rosterFlow += 1; closeModal(); }
+  let rosterPicker = null; // 快速開場用：只交回名字，不改目前名單。
+  function endRosterPick(names){
+    const done = rosterPicker;
+    rosterPicker = null;
+    document.documentElement.classList.remove('rosterPickOnly');
+    if(done) done(names);
+  }
+  function closeRosterDialog(){ rosterFlow += 1; closeModal(); endRosterPick(null); }
+  function pickRosterNames(done){
+    rosterPicker = done;
+    document.documentElement.classList.add('rosterPickOnly');
+    showRosterImportDialog();
+  }
   function rosterStep(message, extra, cancelText, onCancel, okText, onOk){
     resetModalButtons();
     $('modalTitle').textContent = '由 V10 匯入聚會人員';
@@ -5059,6 +5074,14 @@
       if(!players.length){ rosterStep('這場還沒有正取名單，現有名單未變更。', '', '關閉', closeRosterDialog, '上一步', toDates); return; }
       const names = players.map(function(p){ return p.name; });
       const extra = '<div class="backup-summary roster-preview"><strong>' + escapeHtml(combo.label) + '</strong><br>日期：' + escapeHtml(event.text.split('　')[0]) + '<br>正取：' + names.length + ' 人<br>' + escapeHtml(names.join('、')) + '</div>';
+      if(rosterPicker){
+        rosterStep('確認後會填進「今日名單」，取代框內的名字。填好後還可以增減人員。', extra, '上一步', toDates, '填入名單', function(){
+          rosterFlow += 1;
+          closeModal();
+          endRosterPick(normalizeRosterPlayers(players).map(function(p){ return p.name; }));
+        });
+        return;
+      }
       rosterStep('確認後會換掉目前整份名單：全部放到休息區，場次歸零，重新開始計算。', extra, '上一步', toDates, '確認匯入', function(){ rosterFlow += 1; importRosterPlayers(players, data.event); });
     }).catch(function(err){
       if(flow !== rosterFlow) return;
@@ -5916,6 +5939,7 @@
       setSelectedPlayerColor:setSelectedPlayerColor,
       requestRosterApi:requestRosterApi,
       showRosterImportDialog:showRosterImportDialog,
+      pickRosterNames:pickRosterNames,
       exportJson:exportJson,
       exportLogCsv:exportLogCsv,
       callPlayers:callPlayers,
@@ -5993,12 +6017,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.9.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.9.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.9.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.10.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.10.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.10.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.9.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.10.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
