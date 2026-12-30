@@ -41,11 +41,11 @@
   var blocked=suspended(),time=Date.now();
   if(blocked&&!paused){paused=true;heads.forEach(function(h){setFace(h,'identity',true);});return;}
   if(blocked)return;if(paused){paused=false;epoch=time;}var state=api.getState();
-  heads.forEach(function(h,index){var occupied=state.players.some(function(p){return p.isActive!==false&&p.zone===h.zone;});var active=occupied&&entering[h.zone]>time;var key=active?'entering':(!occupied?'identity':Math.floor((time-epoch+index*900)/4000)%2?'action':'identity');setFace(h,key,false);});
+  heads.forEach(function(h,index){var occupied=state.players.some(function(p){return p.isActive!==false&&p.zone===h.zone;});var active=occupied&&entering[h.zone]>time;var key=active?'entering':(!occupied||document.documentElement.classList.contains('look-down-fixed')?'identity':Math.floor((time-epoch+index*900)/4000)%2?'action':'identity');setFace(h,key,false);});
  }
  function mountHeads(){
   if(legacy)return;heads.forEach(cancelHead);heads=[];
-  document.querySelectorAll('#courtRow .zone-head').forEach(function(button){var zone=button.getAttribute('data-court');if(!zone)return;var height=button.getBoundingClientRect().height;var count=button.querySelector('.zone-count');button.style.height=height+'px';button.innerHTML='';var face=document.createElement('span');face.className='preview-flip-face';button.appendChild(face);if(count)button.appendChild(count);button.classList.add('preview-flip-head');var head={button:button,face:face,zone:zone,key:null,control:null};heads.push(head);setFace(head,entering[zone]>Date.now()?'entering':'identity',true);});tick();
+  document.querySelectorAll('#courtRow .zone-head').forEach(function(button){var zone=button.getAttribute('data-court');if(!zone)return;var height=button.getBoundingClientRect().height;var count=button.querySelector('.zone-count');button.style.height=height+'px';button.innerHTML='';var face=document.createElement('span');face.className='preview-flip-face';button.appendChild(face);if(count)button.appendChild(count);if(document.documentElement.classList.contains('look-down-fixed')){var down=document.createElement('span');down.className='down-pill-fixed';down.textContent='下場 ↓';button.appendChild(down);}button.classList.add('preview-flip-head');var head={button:button,face:face,zone:zone,key:null,control:null};heads.push(head);setFace(head,entering[zone]>Date.now()?'entering':'identity',true);});tick();
  }
  // Give the 預備區/休息區 row just enough trailing space that its last scroll stop also lands on a card or rest-column start.
  function snapRowEnd(){
@@ -90,9 +90,9 @@
   var observer=new MutationObserver(function(){if(display.parentNode===oldCard)oldCard.hidden=true;});observer.observe(display,{attributes:true,attributeFilter:['hidden','class']});
  }
  window.BoardPreview={onRender:onRender,captureMove:captureMove,enteringCourt:enteringCourt};
- document.body.classList.add('preview-test');if(api.setupTestMode)document.body.classList.add('console-alpha');setupAdmin();snapRowEnd();
- var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.7.0';document.head.appendChild(adminStyle);
- var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.7.0';document.body.appendChild(adminScript);
+ document.body.classList.add('preview-test');if(api.setupTestMode)document.body.classList.add('console-alpha');setupAdmin();snapRowEnd();if(!legacy)api.applyBoardLook();
+ var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.8.0';document.head.appendChild(adminStyle);
+ var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.8.0';document.body.appendChild(adminScript);
  mountHeads();setInterval(tick,250);
  new MutationObserver(function(){if(!legacy)requestAnimationFrame(mountHeads);}).observe(document.getElementById('courtRow'),{childList:true});
  document.addEventListener('visibilitychange',function(){if(document.hidden){clearMove();pending=[];}tick();});

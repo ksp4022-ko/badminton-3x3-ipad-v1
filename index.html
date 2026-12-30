@@ -1011,7 +1011,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.7.0';
+  const APP_VERSION = '2.8.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1297,7 +1297,7 @@
   function updatePlayerChipColor(playerId, color){
     const chips = document.querySelectorAll('.player-chip');
     for(let i = 0; i < chips.length; i += 1){
-      if(dataAttr(chips[i], 'player-id') === playerId) chips[i].style.background = color;
+      if(dataAttr(chips[i], 'player-id') === playerId) { chips[i].style.background = color; chips[i].style.setProperty('--player-color', color); }
     }
   }
 
@@ -1735,7 +1735,7 @@
 
   function playerChipHtml(p){
     const selected = selectedPlayer && selectedPlayer.playerId === p.id ? ' selected' : '';
-    return `<div class="player-chip${selected}" data-player-id="${escapeHtml(p.id)}" style="background:${escapeHtml(p.color)}"><div class="games">${Number(p.games)||0}</div><div class="name" style="font-family:${escapeHtml(playerNameFontFamily())}">${escapeHtml(p.name)}</div></div>`;
+    return `<div class="player-chip${selected}" data-player-id="${escapeHtml(p.id)}" style="background:${escapeHtml(p.color)};--player-color:${escapeHtml(p.color)}"><div class="games">${Number(p.games)||0}</div><div class="name" style="font-family:${escapeHtml(playerNameFontFamily())}">${escapeHtml(p.name)}</div></div>`;
   }
 
   function courtDownConfirmHtml(players){
@@ -1760,6 +1760,45 @@
     if(console.timeEnd) console.timeEnd('render');
   }
 
+  // 排場外觀選項：只在新 iPad 生效，樣式在 board-look.css；全部空白就是原本畫面。
+  const BOARD_LOOKS = { lookLayout:['big','split'], lookCourt:['green','blue','wood'], lookSticker:['card','pill','outline','tilt'], lookBar:['side','bottom'], lookDown:['fixed'], lookNet:['on'], lookRest:['right'] };
+  function hasLook(name){ return document.documentElement.classList.contains(name); }
+  function boardLookSupported(){ return hasLook('modernIpad'); }
+  function applyBoardLook(){
+    const html = document.documentElement;
+    const on = boardLookSupported();
+    Object.keys(BOARD_LOOKS).forEach(function(key){
+      const base = 'look-' + key.slice(4).toLowerCase();
+      const value = on ? String(state.settings[key] || '') : '';
+      BOARD_LOOKS[key].forEach(function(option){ html.classList.toggle(base + '-' + option, value === option); });
+      html.classList.toggle(base, BOARD_LOOKS[key].includes(value));
+    });
+    html.classList.toggle('look-strip', hasLook('look-layout'));
+    clearPlayerNameFitCache();
+    render();
+  }
+  // 休息區跟著人數長大：一排放不下變兩排（或兩欄），再多才滑動並淡出邊緣。
+  function sizeRestArea(){
+    if(!hasLook('look-strip')){ $('nextRow').classList.remove('rest-right'); return; }
+    const row = $('nextRow'), grid = row.querySelector('.rest-board-grid');
+    if(!hasLook('look-strip') || !grid) return;
+    const right = hasLook('look-rest-right') && !(hasLook('look-layout-split') && window.innerWidth > window.innerHeight);
+    const cells = restPlayers().length + 1;
+    row.classList.toggle('rest-right', right);
+    row.style.setProperty('--rest-lines', 1);
+    row.classList.toggle('rest-more', false);
+    const fits = right ? Math.max(1, Math.floor((grid.clientHeight + 6) / 56)) : Math.max(1, Math.floor((grid.clientWidth + 6) / 106));
+    const lines = cells > fits ? 2 : 1;
+    row.style.setProperty('--rest-lines', lines);
+    document.documentElement.style.setProperty('--bar-lines', right ? 1 : lines);
+    row.classList.toggle('rest-more', cells > fits * 2);
+  }
+  function nameTouchesBadge(nameEl){
+    const badge = nameEl.parentNode.querySelector('.games');
+    if(!badge) return false;
+    const n = nameEl.getBoundingClientRect(), b = badge.getBoundingClientRect();
+    return n.left + 1 < b.right && n.top + n.height * .12 < b.bottom;
+  }
   function applyHelperTextClass(){
     document.body.classList.toggle('helper-text-off', state.settings.helperTextEnabled === false);
   }
@@ -1888,12 +1927,16 @@
       maxSize = Math.min(maxSize, heightCap);
       minSize = Math.min(minSize, Math.max(14, heightCap - 8));
     }
+    const look = !legacy && (hasLook('look-sticker') || hasLook('look-strip'));
+    if(look && hasLook('look-strip')) maxSize = Math.max(20, Math.round(Math.min(84, chipHeight * 0.6) * Math.min(1, scale)));
     nameEl.style.fontSize = maxSize + 'px';
     nameEl.style.lineHeight = '1.05';
-    const maxWidth = Math.max(24, chipWidth - 18);
+    const chipStyle = look ? window.getComputedStyle(chip) : null;
+    if(look) minSize = 14;
+    const maxWidth = Math.max(24, chipWidth - (look ? parseFloat(chipStyle.paddingLeft) + parseFloat(chipStyle.paddingRight) + 2 : 18));
     const maxHeight = Math.max(20, chipHeight - 12);
     let size = maxSize;
-    while(size > minSize && (nameEl.scrollWidth > maxWidth || nameEl.scrollHeight > maxHeight)){
+    while(size > minSize && (nameEl.scrollWidth > maxWidth || nameEl.scrollHeight > maxHeight || (look && nameTouchesBadge(nameEl)))){
       size -= 1;
       nameEl.style.fontSize = size + 'px';
     }
@@ -1912,6 +1955,9 @@
     const showBoardRest = true;
     const restColumns = Math.max(1, Math.ceil(restPlayers().length / 2) + 1);
     const restMinWidth = showBoardRest ? Math.max(300, restColumns * 155) : 0;
+    $('courtRow').style.setProperty('--court-count', activeCourts().length);
+    $('nextRow').style.setProperty('--next-count', nextCount);
+    $('nextRow').setAttribute('data-count', nextCount);
     $('nextRow').classList.toggle('mode-2', nextCount === 2);
     $('nextRow').classList.toggle('next-scroll', showBoardRest || (!isLegacyIpadRuntime() && nextCount > activeCourts().length));
     if(isLegacyIpadRuntime()){
@@ -1930,6 +1976,7 @@
     }
     $('courtRow').innerHTML = activeCourts().map(z => renderZoneCard(z, true)).join('');
     $('nextRow').innerHTML = nexts.map(z => renderZoneCard(z, false)).join('') + (showBoardRest ? renderRestBoardCard(restMinWidth) : '');
+    sizeRestArea();
     updateScrollAffordances();
     scheduleScrollAffordanceUpdate();
   }
@@ -2066,6 +2113,7 @@
     const speaker = $('speakerButton');
     if(!speaker || !group) return;
     speaker.classList.add('show');
+    if(hasLook('look-bar')) return;
     const rect = group.getBoundingClientRect();
     const y = Math.max(54, Math.min(floatingMaxTop(group), rect.top));
     if(Math.abs(y - rect.top) > 1){
@@ -5118,7 +5166,7 @@
       if(btn.setPointerCapture && e.pointerId != null) btn.setPointerCapture(e.pointerId);
     }
     function moveDrag(e){
-      if(!floatingDrag.active) return;
+      if(!floatingDrag.active || hasLook('look-bar')) return;
       wakeFloatingGroup();
       const point = pointFromEvent(e);
       const moveX = Math.abs(point.x - floatingDrag.startX);
@@ -5169,6 +5217,7 @@
   }
 
   function snapFloatingButton(){
+    if(hasLook('look-bar')) return;
     const group = $('floatingGroup') || $('floatButton');
     if(!group) return;
     const rect = group.getBoundingClientRect();
@@ -5770,6 +5819,8 @@
       newConsole:NEW_CONSOLE,
       isLegacyIpadRuntime:isLegacyIpadRuntime,
       movePlayer:movePlayer,
+      applyBoardLook:applyBoardLook,
+      boardLookSupported:boardLookSupported,
       savePreviewSettings:function(values){ Object.assign(state.settings,values); saveState(); },
       courtRemote:{
         url:courtRemoteUrl,
@@ -5897,10 +5948,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.7.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.7.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.8.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.8.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.8.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.7.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.8.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

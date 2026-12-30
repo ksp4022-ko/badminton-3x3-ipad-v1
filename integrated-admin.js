@@ -168,7 +168,23 @@
   });
   function applyColorTheme(theme){var html=document.documentElement;['a','b','c','d','e','f'].forEach(function(t){html.classList.toggle('theme-'+t,t===theme);});themeButtons.forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-theme')===theme));});}
   applyColorTheme(String(window.__badmintonIpadV1.getState().settings.colorTheme||''));
-  infoCard('系統配色',[themeRow]);
+  // 排場外觀：版面、底圖、貼紙、工具列，各自可調；「一鍵搭配」只是一次設好下面的選項。
+  var lookApi=window.__badmintonIpadV1,lookBox=element('div','look-options'),lookButtons=[];
+  var LOOKS=[['lookLayout','版面',[['','原本'],['big','場地加大'],['split','左右分區']]],['lookCourt','場地底圖',[['','原本'],['green','綠色球場'],['blue','藍色球場'],['wood','木地板']]],['lookNet','球網',[['','不顯示'],['on','顯示']]],['lookRest','休息區（場地加大時）',[['','下方'],['right','右側']]],['lookSticker','人員貼紙',[['','原本'],['card','白色名牌'],['pill','彩色膠囊'],['outline','白邊貼紙'],['tilt','白邊歪斜']]],['lookBar','工具列',[['','浮動'],['side','右側固定'],['bottom','下方固定']]],['lookDown','下場按鈕',[['','輪流顯示'],['fixed','一直顯示']]]];
+  var PRESETS=[['原本',['','','','','','','']],['綠色球場',['big','green','on','','card','bottom','fixed']],['深色球館',['big','blue','on','','pill','bottom','fixed'],'c'],['木地板',['big','wood','on','','tilt','bottom','fixed']]];
+  function lookGroup(title,choices){var group=element('div','look-group');group.setAttribute('role','group');group.setAttribute('aria-label',title);group.appendChild(element('div','look-group-title',title));var row=element('div','look-choices');choices.forEach(function(b){row.appendChild(b);});group.appendChild(row);lookBox.appendChild(group);}
+  function lookButton(text,save){var b=element('button','look-choice',text);b.type='button';b.disabled=!lookApi.boardLookSupported();b.onclick=function(){save();lookApi.applyBoardLook();refreshLook();};return b;}
+  function refreshLook(){var settings=lookApi.getState().settings;lookButtons.forEach(function(item){item.button.setAttribute('aria-pressed',String(item.test(settings)));});}
+  if(!lookApi.boardLookSupported())lookBox.appendChild(element('p','look-note','以下外觀選項只在新 iPad 使用，這台維持原本畫面。'));
+  lookGroup('一鍵搭配',PRESETS.map(function(preset){
+   var b=lookButton(preset[0],function(){var values={};LOOKS.forEach(function(look,i){values[look[0]]=preset[1][i];});if(preset[2])values.colorTheme=preset[2];lookApi.savePreviewSettings(values);applyColorTheme(String(lookApi.getState().settings.colorTheme||''));});
+   lookButtons.push({button:b,test:function(s){return LOOKS.every(function(look,i){return String(s[look[0]]||'')===preset[1][i];})&&(!preset[2]||s.colorTheme===preset[2]);}});return b;}));
+  var lookPreview=element('div','look-preview');lookPreview.setAttribute('aria-hidden','true');[['小明','#bfdbfe'],['小華','#fecaca'],['Amy','#fde68a'],['Kevin','#bbf7d0']].forEach(function(p){var c=element('div','look-chip',p[0]);c.style.setProperty('--player-color',p[1]);lookPreview.appendChild(c);});lookBox.appendChild(lookPreview);
+  LOOKS.forEach(function(look){lookGroup(look[1],look[2].map(function(option){
+   var b=lookButton(option[1],function(){var values={};values[look[0]]=option[0];lookApi.savePreviewSettings(values);});b.setAttribute('data-look',look[0]+':'+option[0]);
+   lookButtons.push({button:b,test:function(s){return String(s[look[0]]||'')===option[0];}});return b;}));});
+  refreshLook();themeRow.addEventListener('click',refreshLook);
+  infoCard('系統配色',[themeRow,lookBox]);
   // 手機遙控下場：顯示配對 QR code；配對碼永久有效，可更換讓舊手機失效。
   var remoteApi=window.__badmintonIpadV1.courtRemote,remoteBox=element('div','status-remote');
   function drawRemote(){
@@ -176,7 +192,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.7.0';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.8.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}

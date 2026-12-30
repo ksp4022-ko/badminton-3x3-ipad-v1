@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.7.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.8.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -228,6 +228,12 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 2.7.0 ◆ 記號（使用者要求只用符號、不寫說明文字）：
 - 控制台「已選球員」的 ◆ 按鈕切換 `player.marked`（較弱的球員）；排場畫面不顯示記號（使用者要求），只有按鈕亮起；重新開始不清除。
 - 輪換拆組的 `groupCost` 加上 `markCost`：盡量避開 4 人中 1 或 3 位 ◆。標記少於 2 人不生效；其他模式不受影響，保證上場與手動不拆優先。
+
+2.8.0 排場外觀選項（使用者要求全部做成可自行搭配的選項，放在系統配色下）：
+- `BOARD_LOOKS`／`applyBoardLook()`（index.html）依 `settings.look*` 切換 `<html>` 的 `look-*` 類別，樣式在 `board-look.css`（不進 build-themes）。只在 `modernIpad` 生效；全部空白即原本畫面，為預設。
+- 選項：版面、場地底圖、球網、休息區位置、人員貼紙、工具列、下場按鈕，另有「一鍵搭配」。
+- 休息區依人數一排／兩排（右側則一欄／兩欄），再多才滑動並淡出邊緣（`sizeRestArea`）。
+- 測試：`node tools/board-look-test.js`。
 
 ## 檢查與發布
 

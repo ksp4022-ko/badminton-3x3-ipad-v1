@@ -44,7 +44,7 @@ class FakeElement {
     this.children = [];
     this.attributes = {};
     this.listeners = {};
-    this.style = {};
+    this.style = { setProperty(name, value) { this[name] = String(value); } };
     this.className = '';
     this.classList = new FakeClassList(this);
     this.value = '';
