@@ -283,7 +283,7 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - `settings.avoidRules = [{name, avoid:[姓名]}]`，以姓名記錄（換名單後同名仍有效，改名會跟著改）。同一面場 4 人就算；avoid 名單裡的人彼此不受限。
 - 衝突時由 name 這個人多等；他已讓過一次（`rotationHeld`）且只衝突 1 人時換對方讓（`avoidOwners`）。
 - 生效點：`groupCost`、`pickMixedGroup`、`reserveNextLineup`、`topUpNext1`、`relieveNext1`（預備 1 上場前與排完後）、隨機填滿、預備區重組。手動不拆的組優先，不套用。
-- 2.15.1 起整塊預設收合（`#avoidHead`，顯示「N 組／未設定」），重開控制台頁面會回到收合。
+- 2.15.1 起整塊預設收合（`#avoidHead`，標題「參數設定」，顯示「已設定／未設定」；裡面仍叫分開排），重開控制台頁面會回到收合。
 - 名單不顯示在排場畫面。測試：`node tools/avoid-list-test.js`。
 
 ## 檢查與發布

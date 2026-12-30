@@ -258,8 +258,8 @@
   function buildAvoidBox(){
    var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增分開排'),drawn='',draft=null,open=false;
    var head=element('button','avoid-head'),count=element('span','avoid-count'),body=element('div','avoid-body');
-   box.id='avoidBox';box.setAttribute('aria-label','分開排');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
-   head.type='button';head.id='avoidHead';head.appendChild(element('span','avoid-title','分開排'));head.appendChild(count);body.id='avoidBody';head.setAttribute('aria-controls','avoidBody');
+   box.id='avoidBox';box.setAttribute('aria-label','參數設定');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
+   head.type='button';head.id='avoidHead';head.appendChild(element('span','avoid-title','參數設定'));head.appendChild(count);body.id='avoidBody';head.setAttribute('aria-controls','avoidBody');
    body.appendChild(list);body.appendChild(editor);body.appendChild(add);box.appendChild(head);box.appendChild(body);
    function fold(next){open=next;body.hidden=!open;head.setAttribute('aria-expanded',String(open));}
    head.onclick=function(){if(open&&draft){draft=null;draw();}fold(!open);};fold(false);
@@ -269,7 +269,7 @@
    function save(next){draft=null;api.setAvoidRules(next);draw();}
    function edit(name){var rule=rules().filter(function(r){return r.name===name;})[0];draft={from:rule?name:'',name:name||'',avoid:rule?rule.avoid.slice():[]};draw();}
    function draw(){
-    var present=names();count.textContent=rules().length?rules().length+' 組':'未設定';list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
+    var present=names();count.textContent=rules().length?'已設定':'未設定';list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
     if(!draft){
      if(!rules().length)list.appendChild(element('p','avoid-note','還沒有設定。例如：A 和 B、C 分開排，不會排在同一面場。'));
      rules().forEach(function(rule){
