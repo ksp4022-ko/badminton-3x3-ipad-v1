@@ -53,10 +53,12 @@ const layoutProblems = (page) => page.evaluate(() => {
     await page.waitForFunction(() => window.__badmintonIpadV1.getState().players.filter((p) => p.zone === 'court1' && p.games === 1).length === 4);
     await page.waitForTimeout(500);
     const id = await page.evaluate(() => window.__badmintonIpadV1.getState().players.find((p) => p.zone === 'next2').id);
-    await page.tap('#nextRow [data-player-id="' + id + '"]'); await page.waitForTimeout(400); await page.waitForFunction(() => /^快速休息：送 .+ 去休息$/.test(document.getElementById('quickRestButton').getAttribute('aria-label'))); await page.tap('#quickRestButton');
+    await page.tap('#nextRow [data-player-id="' + id + '"]'); await page.waitForTimeout(400); await page.waitForFunction(() => /^快速休息：移動 .+ 到休息區$/.test(document.getElementById('quickRestButton').getAttribute('aria-label'))); await page.tap('#quickRestButton');
     await page.waitForFunction((id) => window.__badmintonIpadV1.getState().players.find((p) => p.id === id).zone === 'rest', id);
     assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().settings.floating.y), y);
     await page.tap('#floatButton'); await page.waitForFunction(() => document.body.classList.contains('admin-panel-open'));
+    // 說明文字跟著「輔助說明」開關；選了人之後的提示不受影響。
+    for (const [id, shown] of [['helperTextOffBtn', false], ['helperTextOnBtn', true]]) { await page.evaluate((id) => document.getElementById(id).click(), id); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#quickRestButton .quick-rest-text')).display !== 'none'), shown); }
     // 每種組合與人數都不重疊、不截字；休息區人多時變兩排。
     await page.evaluate(() => window.__badmintonIpadV1.openPanel && document.body.classList.contains('admin-panel-open') && document.querySelector('#floatPanel button').click());
     await page.reload(); await page.waitForFunction(() => window.StatusAdmin);

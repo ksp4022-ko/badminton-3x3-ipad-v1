@@ -1805,8 +1805,9 @@
     if(quickRestButton.parentNode !== group) group.appendChild(quickRestButton);
     const p = selectedPlayer ? getPlayer(selectedPlayer.playerId) : null;
     const ready = Boolean(p && p.zone !== 'rest');
-    const text = ready ? '送 ' + p.name + ' 去休息' : (p ? '已在休息區' : '點選人後，點這裡休息');
+    const text = ready ? '移動 ' + p.name + ' 到休息區' : (p ? '已在休息區' : '點選人員後，點這裡休息');
     quickRestButton.classList.toggle('ready', ready);
+    quickRestButton.classList.toggle('hint', !p);
     quickRestButton.setAttribute('aria-label', '快速休息：' + text);
     quickRestButton.innerHTML = '<span class="quick-rest-title">快速休息</span><span class="quick-rest-text">' + escapeHtml(text) + '</span><span class="quick-rest-count">' + restPlayers().length + '人</span>';
   }

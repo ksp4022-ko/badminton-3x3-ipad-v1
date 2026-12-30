@@ -63,6 +63,7 @@ html.look-bar.theme-c .floating-group .quick-rest{border-color:#64748b;backgroun
 html.look-bar .floating-group .quick-rest.ready{border:3px solid #d97706;background:#fef3c7!important;color:#78350f!important;}
 .quick-rest-title{flex:none;font-size:20px;font-weight:900;}
 .quick-rest-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:700;}
+body.helper-text-off .quick-rest.hint .quick-rest-text{display:none!important;}
 .quick-rest-count{flex:none;margin-left:auto;font-size:17px;font-weight:900;}
 html.look-bar-bottom .floating-group .quick-rest{order:-1;flex:1 1 0;justify-content:flex-start;gap:14px;padding:0 18px;}
 html.look-bar-side .floating-group .quick-rest{order:2;height:120px;gap:4px;margin-top:auto;}
