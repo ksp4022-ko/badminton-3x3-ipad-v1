@@ -5933,9 +5933,15 @@
       undoButton.type = 'button';
       undoButton.id = 'undoStepButton';
       undoButton.className = 'floating-button undo-step';
-      undoButton.innerHTML = '<svg class="undo-step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12H8"/></svg><span class="undo-step-text">上一步</span>';
       setStableTap(undoButton, undoLastStep);
       $('floatingGroup').insertBefore(undoButton, $('speakerButton'));
+      // 三顆快捷按鈕同一套樣式（圖示取自 Lucide）；文字跟著「輔助文字」開關。
+      [[undoButton, '上一步', '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'],
+       [$('speakerButton'), '重叫', '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>'],
+       [$('prepareButton'), '預備', '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/>']].forEach(function(item){
+        item[0].classList.add('quick-tool');
+        item[0].innerHTML = '<svg class="quick-tool-icon" viewBox="' + (item[0] === undoButton ? '2.5 2.5 19 19' : '0 0 24 24') + '" aria-hidden="true">' + item[2] + '</svg><span class="quick-tool-text">' + item[1] + '</span>';
+      });
       renderUndoButton();
     }
     tap('adminLoginBtn', adminLogin);

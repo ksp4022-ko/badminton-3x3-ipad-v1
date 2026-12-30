@@ -267,6 +267,7 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 每步前 `beginUndoStep()` 記下球員位置、場次、輪換記憶、`playedTogether` 與上次呼叫；`commitUndoStep()` 只在真的有變動時存。退回時同步移除該次對戰紀錄、停止呼叫並清掉「正在上場」。
 - 下場／上場退回前要確認；移動直接退。`logAction` 遇到刪除球員、改場次、換名單、重新開始等動作會清空步驟，新增動作類型時請檢查 `UNDO_BOARD_ACTIONS`。
 - 工具列在下方時提示訊息改到工具列上方；工具列在右側時選取橫幅不再壓到工具列。
+- 上一步、重叫、預備三顆統一為 `.quick-tool`（同大小、同色、Lucide 線條圖示），文字跟 `helperTextEnabled` 開關；舊 iPad、手機、電腦維持原本兩顆。
 - 測試：`node tools/undo-step-test.js`。
 
 ## 檢查與發布

@@ -50,7 +50,6 @@ html.look-bar .floating-group{left:auto!important;right:calc(12px + var(--safe-r
 html.look-bar .floating-group .floating-button{opacity:1;box-shadow:none;border-radius:16px;font-size:18px;min-width:0;border:1px solid #cbd5e1;background:#fff;color:#334155;}
 html.look-bar .floating-group #floatButton{order:3;width:auto;}
 html.look-bar .floating-group #floatButton.has-selected{border-color:#f59e0b;}
-html.look-bar .floating-group .floating-icon{font-size:22px;}
 html.look-bar.theme-c .floating-group .floating-button:not(.has-selected){background:#1b2336;border-color:#475569;color:#f8fafc;}
 html.look-bar-side .floating-group{top:calc(8px + var(--safe-top)*1.15)!important;width:80px;padding:8px;border-radius:18px;background:rgba(148,163,184,.28);}
 html.look-bar-side .floating-group .floating-button{height:84px;flex:none;flex-direction:column;padding:0;}
@@ -73,13 +72,20 @@ html.look-bar-side .quick-rest-text{display:none;}
 html.look-bar-side .quick-rest-count{margin:0;}
 html.look-bar-bottom body.preview-test .app-shell{padding-bottom:calc(90px + var(--safe-bottom));}
 
-/* ---- 回復上一步：文字不受「輔助文字」影響，沒有動作可退時變淡 ---- */
-.floating-group .undo-step{flex-direction:column!important;gap:0!important;width:64px;height:60px;border-radius:16px;padding:0!important;border:2px solid #94a3b8;background:#fff;color:#64748b;}
-.floating-group .undo-step.ready,html.look-bar .floating-group .undo-step.ready{opacity:1;border:2px solid #1d4ed8;background:#1d4ed8!important;color:#fff!important;}
-html.look-bar .floating-group .undo-step:not(.ready){border-style:solid;opacity:.6;}
-.undo-step-icon{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;}
-.undo-step-text{font-size:16px;font-weight:900;line-height:1.15;white-space:nowrap;}
-html.look-bar-bottom .undo-step-icon{width:34px;height:34px;}
+/* ---- 快捷按鈕（上一步、重叫、預備）：同樣大小、顏色與線條圖示；「輔助文字」關閉時只留放大的圖示 ---- */
+.floating-group .floating-button.quick-tool{flex-direction:column;gap:2px;width:64px!important;min-width:64px!important;height:60px;padding:0;border:2px solid #1e3a8a;border-radius:16px;background:#fff!important;color:#1e3a8a!important;opacity:1;}
+html.look-bar .floating-group .floating-button.quick-tool{border:2px solid #1e3a8a;opacity:1;}
+html.look-bar-side .floating-group .floating-button.quick-tool{width:100%!important;}
+html.look-bar-bottom .floating-group .floating-button.quick-tool{width:auto!important;}
+html.theme-c .floating-group .floating-button.quick-tool{border-color:#94a3b8!important;background:#1b2336!important;color:#f8fafc!important;}
+.floating-group .floating-button.quick-tool.undo-step:not(.ready),html.look-bar .floating-group .floating-button.quick-tool.undo-step:not(.ready){opacity:.35;}
+.floating-group .floating-button.quick-tool:active{background:#dbeafe!important;}
+html.theme-c .floating-group .floating-button.quick-tool:active{background:#334155!important;}
+.quick-tool-icon{flex:none;width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+.quick-tool-text{font-size:16px;font-weight:900;line-height:1.15;white-space:nowrap;}
+#undoStepButton .quick-tool-icon{stroke-width:2.1;}
+body.helper-text-off .quick-tool-text{display:none;}
+body.helper-text-off .quick-tool-icon{width:42px;height:42px;}
 /* 提示不可蓋住工具列，也不可擋住點按；選取橫幅不壓到右側工具列。 */
 html.modernIpad .toast{pointer-events:none;}
 html.look-bar-bottom .toast{bottom:calc(92px + var(--safe-bottom));transform:translateX(-50%) translateY(200px);}
