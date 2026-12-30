@@ -52,7 +52,7 @@ html.look-bar .floating-group #floatButton{order:3;width:auto;}
 html.look-bar .floating-group #floatButton.has-selected{border-color:#f59e0b;}
 html.look-bar .floating-group .floating-icon{font-size:22px;}
 html.look-bar.theme-c .floating-group .floating-button:not(.has-selected){background:#1b2336;border-color:#475569;color:#f8fafc;}
-html.look-bar-side .floating-group{top:8px!important;width:80px;padding:8px;border-radius:18px;background:rgba(148,163,184,.28);}
+html.look-bar-side .floating-group{top:calc(8px + var(--safe-top)*1.15)!important;width:80px;padding:8px;border-radius:18px;background:rgba(148,163,184,.28);}
 html.look-bar-side .floating-group .floating-button{height:84px;flex:none;flex-direction:column;padding:0;}
 html.look-bar-side .floating-group #floatButton{margin-top:auto;}
 html.look-bar-side body.preview-test .app-shell{padding-right:calc(102px + var(--safe-right));}
@@ -98,8 +98,10 @@ html.look-strip body.preview-test #nextRow.rest-right{grid-template-columns:repe
 html.look-strip body.preview-test #nextRow.rest-right .rest-board-card{grid-column:-2/-1;grid-row:1/-1;flex-direction:column;margin-right:0!important;}
 html.look-strip body.preview-test #nextRow.rest-right .rest-board-card .zone-head{width:auto;height:42px!important;margin:0 0 6px;flex-direction:row;justify-content:space-between;padding:0 8px;}
 html.look-strip .rest-right .rest-board-grid{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(var(--rest-lines,1),minmax(0,1fr));grid-auto-rows:50px;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;align-content:start;}
+html.look-strip .rest-right .rest-board-grid .player-chip{touch-action:pan-y;}
 html.look-strip .rest-right .rest-board-empty{grid-row:1;min-width:0!important;}
 html.look-strip .rest-right.rest-more .rest-board-grid{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 40px),rgba(0,0,0,.15));mask-image:linear-gradient(180deg,#000 calc(100% - 40px),rgba(0,0,0,.15));}
+html.look-strip .rest-more.rest-end .rest-board-grid{-webkit-mask-image:none!important;mask-image:none!important;}
 html.look-layout-big body.preview-test .app-shell{grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);}
 @media (orientation:landscape){
  html.look-layout-split body.preview-test .app-shell{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);}

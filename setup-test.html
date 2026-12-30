@@ -22,7 +22,7 @@ Kevin
 #gathering-flow{background:#0f1115;color:#f5f7fa;border-radius:8px;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;overflow:hidden;}
 #gathering-flow *{box-sizing:border-box;letter-spacing:0;}
 #gathering-flow [hidden]{display:none!important;}
-#gathering-flow header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 18px;background:#171a21;}
+#gathering-flow header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 18px 10px;background:#171a21;}
 #gathering-flow h2{font-size:18px;margin:0;}#gathering-flow header>span{text-align:right;color:#b7c0cd;font-size:14px;}
 #gathering-flow button{font:inherit;min-height:48px;border:0;border-radius:8px;padding:10px 12px;background:#232834;color:#f5f7fa;touch-action:manipulation;}
 #gathering-flow button:disabled{opacity:.45;}#gathering-flow button:focus-visible{outline:2px solid #80acff;outline-offset:2px;}

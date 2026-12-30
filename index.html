@@ -376,6 +376,10 @@
     }
     html.legacyIpad,
     html.legacyIpad body{height:var(--legacy-vh);min-height:var(--legacy-vh);max-height:var(--legacy-vh);overflow:hidden;}
+    /* 主畫面 App 的狀態列會蓋住內容並往下模糊；沒有狀態列時 --safe-top 為 0，維持原樣。 */
+    html.modernIpad .app-shell{padding-top:calc(8px + var(--safe-top)*1.15);}
+    html.modernIpad .selected-banner{top:calc(8px + var(--safe-top)*1.15);}
+    html.modernIpad .admin-v2 .panel-head{padding-top:calc(8px + var(--safe-top)*1.4);}
     html.legacyIpad .app-shell{height:var(--legacy-vh);max-height:var(--legacy-vh);}
     html.legacyIpad .float-panel{height:var(--legacy-vh);max-height:var(--legacy-vh);}
     html.legacyIpadLandscape .app-shell{max-width:none;padding:2px max(4px,var(--safe-right)) max(4px,var(--safe-bottom)) max(4px,var(--safe-left));gap:3px;grid-template-rows:minmax(0,1fr) minmax(0,1fr);}
@@ -1021,7 +1025,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.10.0';
+  const APP_VERSION = '2.10.1';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1806,6 +1810,13 @@
     const lines = count > fits && !narrow ? 2 : 1;
     row.style.setProperty('--rest-lines', lines);
     row.classList.toggle('rest-more', count > fits * lines);
+    markRestScrollEnd();
+  }
+  // 休息區捲到底就不再淡出最後一排。
+  function markRestScrollEnd(){
+    const row = $('nextRow');
+    const grid = row.querySelector('.rest-board-grid');
+    row.classList.toggle('rest-end', !!grid && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 4 && grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 4);
   }
   // 工具列固定時多一塊「快速休息」：先點人，再點這裡送去休息區。
   let quickRestButton = null;
@@ -5339,6 +5350,7 @@
     const p = nextScrollPoint(e);
     const row = $('nextRow');
     nextScrollGesture.active = true;
+    nextScrollGesture.native = false;
     nextScrollGesture.scrolling = false;
     nextScrollGesture.x = p.x;
     nextScrollGesture.y = p.y;
@@ -5375,6 +5387,8 @@
   }
 
   function cancelNextScrollGesture(){
+    // 系統接手捲動時只會收到 cancel；放開手指那一下不可當成點選。
+    if(nextScrollGesture.active) nextScrollGesture.native = true;
     nextScrollGesture.active = false;
     nextScrollGesture.scrolling = false;
     nextScrollGesture.target = null;
@@ -5388,7 +5402,7 @@
   }
 
   function shouldSuppressNextScrollTap(target){
-    return (isInsideNextScroller(target) && (nextScrollGesture.scrolling || Date.now() < nextScrollGesture.blockUntil))
+    return (isInsideNextScroller(target) && (nextScrollGesture.native || nextScrollGesture.scrolling || Date.now() < nextScrollGesture.blockUntil))
       || (!!closestById(target, 'courtRow') && (courtScrollGesture.scrolling || Date.now() < courtScrollGesture.blockUntil));
   }
 
@@ -5623,6 +5637,8 @@
         nextRow.addEventListener('touchcancel', cancelNextScrollGesture, false);
       }
       nextRow.addEventListener('scroll', markNextRowScrolled, false);
+      nextRow.addEventListener('scroll', function(e){ if(e.target !== nextRow) markRestScrollEnd(); }, true);
+      nextRow.addEventListener('touchend', function(){ setTimeout(function(){ nextScrollGesture.native = false; }, 0); }, false);
     }
     window.addEventListener('resize', scheduleScrollAffordanceUpdate, false);
     bindCourtScrollGesture();
@@ -6017,12 +6033,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.10.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.10.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.10.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.10.1';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.10.1';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.10.1';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.10.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.10.1';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
