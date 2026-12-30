@@ -8,10 +8,10 @@
  function courtText(label){label=String(label);if(/場$/.test(label))return label;return /^\d+$/.test(label)?label+' 號場':label+' 場';}
  function playerEl(id){var chips=document.querySelectorAll('.player-chip');for(var i=0;i<chips.length;i++)if(chips[i].getAttribute('data-player-id')===id)return chips[i];return null;}
  function clearMove(){clearTimeout(moveTimer);clearTimeout(arrivalTimer);moveControls.forEach(function(c){try{c.cancel();}catch(e){}});moveControls=[];if(moveOverlay)moveOverlay.remove();moveOverlay=null;document.querySelectorAll('[data-preview-hidden]').forEach(function(el){el.style.visibility='';el.removeAttribute('data-preview-hidden');});document.querySelectorAll('.preview-arrival').forEach(function(el){el.classList.remove('preview-arrival');});}
- function captureMove(id,zone,slot){
+ function captureMove(id,zone,slot,from){
   pending=[];clearMove();if(legacy||reduced()||!motion||api.getState().settings.manualMoveAnimationEnabled===false)return;
   var state=api.getState(),ids=[id];state.players.forEach(function(p){if(p.zone===zone&&p.slot===slot&&p.id!==id)ids.push(p.id);});
-  ids.forEach(function(pid){var el=playerEl(pid);if(!el)return;var rect=el.getBoundingClientRect();if(rect.width>0&&rect.height>0)pending.push({id:pid,rect:rect,html:el.outerHTML});});
+  ids.forEach(function(pid){var el=playerEl(pid);if(!el)return;var rect=pid===id&&from?from:el.getBoundingClientRect();if(rect.width>0&&rect.height>0)pending.push({id:pid,rect:rect,html:el.outerHTML});});
  }
  function runMove(){
   if(!pending.length)return;var items=pending;pending=[];clearMove();
@@ -87,12 +87,13 @@
   data.parentNode.querySelector('.admin-collapse-head').textContent='系統設定';
   var inner=document.createElement('div');inner.className='preview-settings-inner';while(display.firstChild)inner.appendChild(display.firstChild);data.insertBefore(inner,data.firstChild);oldCard.hidden=true;oldCard.classList.add('preview-retired');
   addSetting(inner,'手動移動動畫','manualMoveAnimationEnabled');
+  if(document.documentElement.classList.contains('modernIpad'))addSetting(inner,'按住拖動貼紙','dragMoveEnabled');
   var observer=new MutationObserver(function(){if(display.parentNode===oldCard)oldCard.hidden=true;});observer.observe(display,{attributes:true,attributeFilter:['hidden','class']});
  }
  window.BoardPreview={onRender:onRender,captureMove:captureMove,enteringCourt:enteringCourt};
  document.body.classList.add('preview-test');if(api.setupTestMode)document.body.classList.add('console-alpha');setupAdmin();snapRowEnd();if(!legacy)api.applyBoardLook();
- var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.10.1';document.head.appendChild(adminStyle);
- var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.10.1';document.body.appendChild(adminScript);
+ var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.11.0';document.head.appendChild(adminStyle);
+ var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.11.0';document.body.appendChild(adminScript);
  mountHeads();setInterval(tick,250);
  new MutationObserver(function(){if(!legacy)requestAnimationFrame(mountHeads);}).observe(document.getElementById('courtRow'),{childList:true});
  document.addEventListener('visibilitychange',function(){if(document.hidden){clearMove();pending=[];}tick();});

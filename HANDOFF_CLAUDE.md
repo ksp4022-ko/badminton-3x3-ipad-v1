@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.10.1`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.11.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -250,6 +250,11 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - iPadOS 主畫面 App 的狀態列（32px）會往下模糊到約 65px；`html.modernIpad` 的排場、控制台與快速開場標題改依 `--safe-top` 往下讓。
 - 休息區名牌的 `touch-action:pan-x` 與格子的 `pan-y` 相抵，按在名牌上不能捲；已改 `pan-y`，捲動後放開手指不算點選，捲到底取消淡出（`rest-end`）。
 - 測試：`node tools/ipad-touch-test.js`（真觸控事件＋模擬安全區）。
+
+2.11.0 按住拖動貼紙（只限 `html.modernIpad`；設定「手動操作 > 按住拖動貼紙」，`dragMoveEnabled` 預設開）：
+- 按住 250ms 浮起再拖；先移動超過 8px 就是捲動。放空位移動、有人互換（同 `movePlayer`）、休息區或快速休息＝休息、其他地方彈回。
+- 監聽掛在觸控目標上，拖動中重畫仍收得到放開；拖動中手機遙控下場回 busy。舊 iPad 只能點選。
+- 測試：`node tools/drag-move-test.js`（真觸控事件）。
 
 ## 檢查與發布
 

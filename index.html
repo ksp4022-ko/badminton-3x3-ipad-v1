@@ -650,6 +650,13 @@
       width:100%;min-height:280px;border:1px solid #2e3442;border-radius:16px;
       padding:12px;background:#1e222b;color:#f5f7fa;font:18px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;
     }
+    html.modernIpad #appShell .player-chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+    .drag-source{opacity:.28;}
+    .drag-ghost{position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;filter:drop-shadow(0 12px 16px rgba(15,23,42,.38));}
+    .drag-ghost .player-chip{box-sizing:border-box;}
+    .drag-ghost.returning{transition:transform .17s ease-out;}
+    .slot.drag-over,.rest-board-card.drag-over,.quick-rest.drag-over{outline:6px solid #f59e0b!important;outline-offset:-1px;border-radius:18px;}
+    .slot.drag-over .player-chip{opacity:.6;}
     html.rosterPickOnly,html.rosterPickOnly body{background:transparent!important;}
     html.rosterPickOnly body>*:not(#modalMask){opacity:0!important;pointer-events:none!important;}
     html.rosterPickOnly .portrait-warning{display:none!important;}
@@ -1025,7 +1032,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.10.1';
+  const APP_VERSION = '2.11.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -2367,13 +2374,13 @@
     refreshSelectionUi(previousId, null);
   }
 
-  function movePlayer(playerId, targetZone, targetSlot){
+  function movePlayer(playerId, targetZone, targetSlot, fromRect){
     const p = getPlayer(playerId);
     if(!p || !validZone(targetZone)) return false;
     const oldZone = p.zone;
     const oldSlot = p.slot;
     if(window.BoardPreview && validZone(targetZone) && (targetZone === 'rest' || SLOTS.includes(Number(targetSlot)))){
-      try{ window.BoardPreview.captureMove(playerId, targetZone, Number(targetSlot)); }catch(err){ console.warn('Preview move animation skipped'); }
+      try{ window.BoardPreview.captureMove(playerId, targetZone, Number(targetSlot), fromRect); }catch(err){ console.warn('Preview move animation skipped'); }
     }
 
     if(targetZone === 'rest'){
@@ -2506,7 +2513,7 @@
   async function runCourtRemoteCommand(command){
     const zone = String(command.court || '');
     if(!activeCourts().includes(zone)) return 'invalid';
-    if($('modalMask').classList.contains('show') || courtEntryAnimationBusy()) return 'busy';
+    if($('modalMask').classList.contains('show') || courtEntryAnimationBusy() || (stickerDrag && stickerDrag.lifted)) return 'busy';
     const players = zonePlayers(zone);
     if(players.length === 0) return 'empty';
     return await performCourtDown(zone, players) ? 'done' : 'busy';
@@ -5601,7 +5608,144 @@
     return false;
   }
 
+  // 新 iPad：按住貼紙約 0.25 秒浮起後拖動。點選與捲動不受影響；放在空白處彈回，不改資料。
+  const DRAG_HOLD_MS = 250;
+  let stickerDrag = null;
+  function dragMoveOn(){ return document.documentElement.classList.contains('modernIpad') && state.settings.dragMoveEnabled !== false; }
+  function dragDropTarget(x, y, player){
+    const el = document.elementFromPoint(x, y);
+    if(!el) return null;
+    const quick = closestById(el, 'quickRestButton');
+    if(quick || closestByClass(el, 'rest-board-card')) return player.zone === 'rest' ? null : { el:quick || closestByClass(el, 'rest-board-card'), zone:'rest', slot:null };
+    let slot = closestByClass(el, 'slot');
+    const grid = slot ? null : closestByClass(el, 'slot-grid');
+    if(grid){
+      // 放在格子之間的縫隙時，算最近的那一格。
+      let best = Infinity;
+      Array.prototype.forEach.call(grid.querySelectorAll('.slot'), function(item){
+        const r = item.getBoundingClientRect();
+        const d = Math.pow(x - r.left - r.width / 2, 2) + Math.pow(y - r.top - r.height / 2, 2);
+        if(d < best){ best = d; slot = item; }
+      });
+    }
+    if(!slot || !closestById(slot, 'appShell')) return null;
+    const zone = dataAttr(slot, 'zone');
+    const number = Number(dataAttr(slot, 'slot'));
+    return zone === player.zone && number === Number(player.slot) ? null : { el:slot, zone:zone, slot:number };
+  }
+  function showDragTarget(drag, target){
+    const el = target ? target.el : null;
+    if(drag.over === el) return;
+    if(drag.over) drag.over.classList.remove('drag-over');
+    if(el) el.classList.add('drag-over');
+    drag.over = el;
+  }
+  function liftSticker(drag){
+    const p = getPlayer(drag.id);
+    if(!p || panelOpen || !document.body.contains(drag.chip) || courtEntryAnimationBusy() || $('modalMask').classList.contains('show')){ endStickerDrag(drag); return; }
+    if(selectedPlayer) clearSelected();
+    const box = drag.chip.parentNode.getBoundingClientRect();
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.left = box.left + 'px';
+    ghost.style.top = box.top + 'px';
+    ghost.style.width = box.width + 'px';
+    ghost.style.height = box.height + 'px';
+    ghost.appendChild(drag.chip.cloneNode(true));
+    const style = window.getComputedStyle(drag.chip);
+    ['padding', 'border', 'borderRadius', 'minHeight'].forEach(function(key){ ghost.firstChild.style[key] = style[key]; });
+    // 名牌樣式依所在區域而定，浮起後離開該區，所以把目前樣式帶著走。
+    ['.name', '.games'].forEach(function(selector){
+      const from = drag.chip.querySelector(selector);
+      const to = ghost.querySelector(selector);
+      const computed = window.getComputedStyle(from);
+      ['fontSize', 'lineHeight', 'minWidth', 'height', 'padding', 'left', 'top', 'transform'].forEach(function(key){ to.style[key] = computed[key]; });
+    });
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.lifted = true;
+    drag.zone = p.zone;
+    drag.slot = p.slot;
+    drag.chip.classList.add('drag-source');
+    moveSticker(drag);
+  }
+  function moveSticker(drag){
+    drag.ghost.style.transform = 'translate(' + (drag.x - drag.startX) + 'px,' + (drag.y - drag.startY) + 'px) scale(.9)';
+    const p = getPlayer(drag.id);
+    showDragTarget(drag, p ? dragDropTarget(drag.x, drag.y, p) : null);
+  }
+  function endStickerDrag(drag){
+    clearTimeout(drag.timer);
+    drag.touchTarget.removeEventListener('touchmove', drag.onMove, false);
+    drag.touchTarget.removeEventListener('touchend', drag.onEnd, false);
+    drag.touchTarget.removeEventListener('touchcancel', drag.onCancel, false);
+    showDragTarget(drag, null);
+    drag.chip.classList.remove('drag-source');
+    if(stickerDrag === drag) stickerDrag = null;
+  }
+  function returnSticker(drag){
+    const ghost = drag.ghost;
+    endStickerDrag(drag);
+    if(!ghost) return;
+    ghost.classList.add('returning');
+    ghost.style.transform = 'none';
+    setTimeout(function(){ if(ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 180);
+  }
+  function dropSticker(drag){
+    const p = getPlayer(drag.id);
+    const target = p && p.zone === drag.zone && p.slot === drag.slot && !panelOpen && !courtEntryAnimationBusy() ? dragDropTarget(drag.x, drag.y, p) : null;
+    if(!target){ returnSticker(drag); return; }
+    const other = target.slot ? occupant(target.zone, target.slot) : null;
+    const rect = drag.ghost.getBoundingClientRect();
+    endStickerDrag(drag);
+    drag.ghost.parentNode.removeChild(drag.ghost);
+    if(!movePlayer(p.id, target.zone, target.slot, rect)){ showToast('移動失敗'); return; }
+    setSelectedPlayer(null);
+    showToast(target.zone === 'rest' ? p.name + ' 已回休息區' : other ? p.name + ' 和 ' + other.name + ' 已互換' : '已移動 ' + p.name);
+    render();
+  }
+  function bindStickerDrag(){
+    const shell = $('appShell');
+    if(!shell || isLegacyIpadRuntime()) return;
+    // iOS 只有在觸控開始前就有非 passive 監聽時，才能在浮起後擋住捲動。
+    shell.addEventListener('touchmove', function(){}, {passive:false});
+    shell.addEventListener('contextmenu', function(e){ if(dragMoveOn() && closestByClass(e.target, 'player-chip')) e.preventDefault(); }, false);
+    shell.addEventListener('touchstart', function(e){
+      if(stickerDrag){ returnSticker(stickerDrag); return; }
+      const chip = closestByClass(e.target, 'player-chip');
+      if(!chip || e.touches.length !== 1 || !dragMoveOn() || panelOpen || courtEntryAnimationBusy()) return;
+      const touch = e.touches[0];
+      const drag = { id:dataAttr(chip, 'player-id'), chip:chip, touchTarget:e.target, lifted:false, startX:touch.clientX, startY:touch.clientY, x:touch.clientX, y:touch.clientY };
+      drag.onMove = function(event){
+        const point = event.touches[0];
+        drag.x = point.clientX; drag.y = point.clientY;
+        if(!drag.lifted){
+          if(Math.abs(drag.x - drag.startX) > 8 || Math.abs(drag.y - drag.startY) > 8) endStickerDrag(drag);
+          return;
+        }
+        if(event.cancelable) event.preventDefault();
+        moveSticker(drag);
+      };
+      drag.onEnd = function(event){
+        if(!drag.lifted){ endStickerDrag(drag); return; }
+        if(event.cancelable) event.preventDefault();
+        event.stopPropagation();
+        lastTouchHandledAt = Date.now();
+        dropSticker(drag);
+      };
+      drag.onCancel = function(){ returnSticker(drag); };
+      // 掛在觸控目標上：拖動中畫面若重畫，仍收得到放開。
+      e.target.addEventListener('touchmove', drag.onMove, {passive:false});
+      e.target.addEventListener('touchend', drag.onEnd, false);
+      e.target.addEventListener('touchcancel', drag.onCancel, false);
+      drag.timer = setTimeout(function(){ liftSticker(drag); }, DRAG_HOLD_MS);
+      stickerDrag = drag;
+    }, {passive:true});
+  }
+
   function bindEvents(){
+    bindStickerDrag();
     document.addEventListener('touchend', unlockLegacyVoiceAudio, true);
     document.addEventListener('click', unlockLegacyVoiceAudio, true);
     function isBoardTarget(target){
@@ -6033,12 +6177,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.10.1';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.10.1';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.10.1';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.11.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.11.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.11.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.10.1';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.11.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

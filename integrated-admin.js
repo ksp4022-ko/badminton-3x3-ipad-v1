@@ -157,7 +157,8 @@
   infoCard('球員姓名',[display.querySelector('#playerNameScaleSelect').closest('.player-text-grid')]);
   var moduleFields=display.querySelector('#courtEntryAnimationModuleSelect').closest('.player-text-grid');moduleFields.classList.add('status-module-fields');infoCard('上場特效',[settingRow('courtEntryAnimationOnBtn'),moduleFields]);
   var manual=display.querySelector('.status-toggle[data-setting-label="手動移動動畫"]');
-  if(manual)infoCard('手動操作',[manual.closest('.compact-state-row')]);
+  var dragToggle=display.querySelector('.status-toggle[data-setting-label="按住拖動貼紙"]');
+  if(manual)infoCard('手動操作',[manual,dragToggle].filter(Boolean).map(function(b){return b.closest('.compact-state-row');}));
   infoCard('介面提示',[settingRow('helperTextOnBtn')]);
   var themeRow=element('div','status-theme-options'),themeButtons=[];
   [['','預設','#ecfeff','#0f766e','#6d28d9'],['a','A 暖橘底＋青綠','#fff7ed','#0f766e','#ea580c'],['b','B 深藍高對比','#f8fafc','#0f172a','#0369a1'],['c','C 深色看板','#020617','#0f766e','#f97316'],['d','D 靛藍＋活力橘','#eef2ff','#4f46e5','#ea580c'],['e','E 皇家藍＋活動橘','#fff7ed','#1d4ed8','#ea580c'],['f','F 午夜藍＋琥珀','#fffbeb','#1e3a8a','#d97706']].forEach(function(item){
@@ -192,7 +193,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.10.1';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.11.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
