@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.8.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.9.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -76,7 +76,7 @@ https://ksp4022-ko.github.io/badminton-3x3-ipad-v1/integrated-test.html
 - 頂部分頁：聚會 / 球員 / 語音 / 設定。
 - 聚會頁：目前聚會，名單 / 音源 / 場地三項真實狀態。
 - 小型「＋新聚會」在標題旁；絕對不要再改為全屏寬按鈕。
-- 「更新今日名單」是文字入口，與遠端日安 API 更新不同。
+- 「更新今日名單」是文字入口，與「由 V10 匯入聚會人員」不同。
 - Header 下保留選取球員列：唯讀已打場次、原色姓名、取消選取。
 - 球員、語音、設定各自放在分頁，不全部堆在聚會頁。
 - iPhone 單欄；iPad 橫向用兩欄分類。
@@ -236,6 +236,11 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 工具列固定時多一塊「快速休息」（`#quickRestButton`）：先點人再點它就送去休息，不顯示名單、一次一人；未選人時的說明文字跟著「輔助說明」開關隱藏；沿用 `moveSelectedToRest`。使用者指定，不做拖曳。
 - 測試：`node tools/board-look-test.js`。
 - 手機遙控頁 `remote.html` 同步排場樣式：sync 的 state 多帶 `look`、`bg`、各場 `colors`／`slots`（`players` 仍是純名字；Worker 原樣存放，不用改）。場地與貼紙直接用 `board-look.css` 的 `.look-preview`／`.look-chip`。名字自動放大填滿；直放 3～4 面場、橫放 4 面場改橫排（場號左、下場右）。
+
+2.9.0 由 V10 匯入聚會人員（設定 > 系統與資料 > 資料工具；取代舊的「更新日安名單」）：
+- 使用者定案：先選「場地＋星期＋時段」，再選日期、預覽，整份換掉（休息區、場次歸零、對戰紀錄重新開始）；只列開放報名的聚會；只匯入正取。
+- 組合由公開 API（`/api/v7-shuttle/sites/{kangxuan,rian}/events`）的聚會名稱與日期產生，時段會自動出現；新場地要加進 `ROSTER_SITES`。不需 V10 密碼。
+- 測試：`node tools/roster-import-test.js`。
 
 ## 檢查與發布
 
