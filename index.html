@@ -2461,9 +2461,17 @@
     startCourtRemote();
   }
   function courtRemoteSnapshot(){
+    // look／bg／colors／slots 讓手機頁跟著排場的樣式；players 維持純名字，舊手機頁仍可用。
+    const look = {};
+    ['lookCourt','lookNet','lookSticker'].forEach(function(key){ look[key] = boardLookSupported() ? String(state.settings[key] || '') : ''; });
     return {
       courtCount: activeCourts().length,
-      courts: activeCourts().map(zone => ({ zone, label: zoneLabel(zone), players: zonePlayers(zone).map(p => String(p.name || '')) }))
+      look,
+      bg: window.getComputedStyle(document.body).backgroundColor,
+      courts: activeCourts().map(function(zone){
+        const players = zonePlayers(zone);
+        return { zone, label: zoneLabel(zone), players: players.map(p => String(p.name || '')), colors: players.map(p => String(p.color || '')), slots: players.map(p => Number(p.slot) || 0) };
+      })
     };
   }
   async function courtRemotePost(path, body){

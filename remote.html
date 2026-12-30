@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e7eeec">
 <title>排場遙控</title>
+<link rel="stylesheet" href="./board-look.css?v=2.8.0">
 <style>
 :root{
   --paper:#e7eeec;--tile:#ffffff;--rule:#d3dedb;--ink:#1b2a2f;--ink-soft:#56646a;
@@ -14,8 +15,8 @@
 *{box-sizing:border-box;}
 ::selection{background:#fbd5c2;color:var(--ink);}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;}
-body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 10px;}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 8px;}
 h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink-soft);background:var(--tile);border:1px solid var(--rule);border-radius:999px;padding:5px 10px 5px 9px;white-space:nowrap;}
 .status::before{content:"";width:8px;height:8px;border-radius:50%;background:#a8a29e;}
@@ -24,21 +25,53 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
 .status[data-state="offline"],.status[data-state="error"]{color:var(--warn);}
 .status[data-state="offline"]::before,.status[data-state="error"]::before{background:var(--warn);}
 .banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fdecdf;color:#8a2c07;font-size:14px;line-height:1.45;}
-#grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;min-height:0;}
-#grid[data-count="1"],#grid[data-count="2"]{grid-template-columns:1fr;}
-.court{display:flex;flex-direction:column;min-height:0;background:var(--tile);border:1px solid var(--rule);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(27,42,47,.06),0 6px 16px -10px rgba(27,42,47,.25);}
-#grid[data-count="3"] .court:last-child{grid-column:1 / -1;}
-.court-top{display:flex;align-items:baseline;justify-content:space-between;padding:10px 12px 6px;}
-.court-no{font-size:40px;line-height:1;font-weight:800;color:var(--court);font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
-.court-no small{font-size:14px;font-weight:700;margin-left:3px;letter-spacing:0;color:var(--ink-soft);}
-.court-count{font-size:13px;font-weight:700;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
-.names{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;align-content:center;gap:6px;padding:2px 10px 12px;min-height:0;}
-#grid[data-count="3"] .court:last-child .names,#grid[data-count="1"] .names,#grid[data-count="2"] .names{grid-template-columns:repeat(4,1fr);}
-.names span{background:var(--name);border-radius:8px;padding:9px 8px;font-size:17px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.names .empty{grid-column:1 / -1;background:none;padding:6px 2px;color:var(--ink-soft);font-weight:600;}
-.down{margin:0;border:0;min-height:52px;background:var(--action);color:#fff;font:inherit;font-size:18px;font-weight:800;letter-spacing:.06em;transition:background-color .15s ease-out;}
+/* 場地底圖與貼紙沿用 board-look.css 的 .look-preview / .look-chip，和 iPad 選的樣式一致。 */
+#grid{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(118px,1fr);gap:8px;min-height:0;}
+.court{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;background:var(--tile);border:1px solid var(--rule);border-radius:14px;overflow:hidden;}
+.court-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:5px 12px;background:#0f766e;color:#fff;}
+html.look-court-green .court-top{background:#14532d;}
+html.look-court-blue .court-top{background:#1e3a66;}
+html.look-court-wood .court-top{background:#8a3b26;}
+.court-no{font-size:26px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.court-no small{font-size:15px;font-weight:800;margin-left:3px;}
+.court-count{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+#grid .names{height:auto;min-width:0;min-height:0;border-radius:0;padding:12px;gap:12px 18px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));}
+#grid .names .look-chip{overflow:hidden;padding:2px 6px;line-height:1.1;white-space:nowrap;}
+.names .empty{grid-column:1 / -1;grid-row:1 / -1;align-self:center;justify-self:center;z-index:1;border-radius:999px;padding:8px 18px;background:rgba(255,255,255,.9);color:#334155;font-size:17px;font-weight:800;}
+.down{margin:0;border:0;min-width:0;min-height:54px;background:var(--action);color:#fff;font:inherit;font-size:20px;font-weight:900;letter-spacing:.06em;transition:background-color .15s ease-out;}
+/* 場地多時改成橫排：場號在左、下場在右，高度全部留給名字。 */
+#grid.rows .court{grid-template-columns:52px minmax(0,1fr) 60px;grid-template-rows:minmax(0,1fr);}
+#grid.rows .court-top{flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;}
+#grid.rows .court-no{font-size:34px;text-align:center;}
+#grid.rows .court-no small{display:block;margin:0;}
+#grid.rows .names{padding:8px;gap:8px 10px;}
+#grid.rows .down{padding:0 19px;letter-spacing:0;line-height:1.35;word-break:break-all;}
+html.look-sticker-card #grid .look-chip{border-left-width:10px;}
+@media (orientation:landscape){
+  body{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom));}
+  header{padding-bottom:5px;}
+  h1{font-size:16px;}
+  .status{padding:3px 10px;}
+  .banner{margin-bottom:6px;padding:5px 12px;font-size:13px;}
+  #grid[data-count="2"],#grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #grid[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .court-top{padding:2px 12px;}
+  .court-no{font-size:20px;}
+  #grid .names{padding:8px 10px;gap:8px 12px;}
+  .down{min-height:46px;}
+  #sheet{padding-top:14px;max-width:640px;max-height:100%;overflow-y:auto;}
+  #sheet p{margin-bottom:8px;}
+  #sheet .sheet-names{grid-template-columns:repeat(4,1fr);margin-bottom:10px;}
+  #sheet button{min-height:48px;}
+}
+html.dark{--tile:#1b2336;--rule:#334155;--ink:#f8fafc;--ink-soft:#cbd5e1;--name:#2b3650;--court-tint:#134e4a;--ok:#4ade80;--warn:#fca5a5;}
+html.dark .sheet-names.up span{color:#ccfbf1;}
+html.dark .sheet-label{color:#5eead4;}
 .down:active{background:var(--action-press);}
 .down:disabled{background:#dfe6e3;color:#8a9a95;}
+html.dark .down:disabled{background:#334155;color:#94a3b8;}
 .down:focus-visible,.sheet button:focus-visible{outline:3px solid var(--court);outline-offset:-3px;}
 .empty-page{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--ink-soft);font-size:16px;line-height:1.6;}
 #mask{position:fixed;inset:0;background:rgba(27,42,47,.5);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:10;opacity:0;pointer-events:none;transition:opacity .18s ease-out;}
@@ -55,6 +88,7 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
 .sheet-actions.single{grid-template-columns:1fr;}
 .sheet button{min-height:54px;border:0;border-radius:12px;font:inherit;font-size:18px;font-weight:800;}
 .btn-quiet{background:#e3eae7;color:var(--ink);}
+html.dark .btn-quiet{background:#334155;}
 .btn-go{background:var(--action);color:#fff;}
 .btn-done{background:var(--court);color:#fff;}
 .waiting{display:flex;align-items:center;gap:10px;color:var(--ink-soft);font-size:16px;font-weight:700;padding:8px 0 4px;}
@@ -84,7 +118,7 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
   function courtNo(court){ return String(court.zone || '').replace('court', ''); }
   function courtName(court){ return courtNo(court) + ' 號場'; }
   function findCourt(zone){ var list = (view && view.state && view.state.courts) || []; for(var i = 0; i < list.length; i++){ if(list[i].zone === zone) return list[i]; } return null; }
-  function emptyPage(text){ grid.innerHTML = ''; grid.removeAttribute('data-count'); var d = el('div', 'empty-page', text); d.style.gridColumn = '1 / -1'; grid.appendChild(d); }
+  function emptyPage(text){ drawn = ''; grid.innerHTML = ''; grid.removeAttribute('data-count'); var d = el('div', 'empty-page', text); d.style.gridColumn = '1 / -1'; grid.appendChild(d); }
 
   function request(method, path, body){
     var opts = { method: method, cache: 'no-store' };
@@ -97,21 +131,66 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
     });
   }
 
+  var LOOKS = { lookCourt: ['green', 'blue', 'wood'], lookNet: ['on'], lookSticker: ['card', 'pill', 'outline', 'tilt'] };
+  function applyLook(state){
+    var html = document.documentElement, look = state.look || {};
+    Object.keys(LOOKS).forEach(function(key){
+      var base = 'look-' + key.slice(4).toLowerCase();
+      LOOKS[key].forEach(function(option){ html.classList.toggle(base + '-' + option, look[key] === option); });
+      html.classList.toggle(base, LOOKS[key].indexOf(look[key]) >= 0);
+    });
+    var rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(state.bg || '');
+    if(rgb){
+      html.style.setProperty('--paper', rgb[0]);
+      document.querySelector('meta[name="theme-color"]').content = rgb[0];
+      html.classList.toggle('dark', rgb[1] * 0.3 + rgb[2] * 0.59 + rgb[3] * 0.11 < 90);
+    }
+  }
+  // 名字放大到填滿貼紙；放不下才縮小，最小 14px。
+  function fitNames(){
+    [].forEach.call(grid.querySelectorAll('.look-chip'), function(chip){
+      var name = chip.firstChild, css = getComputedStyle(chip);
+      var width = chip.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      if(width <= 0) return;
+      name.style.fontSize = '100px';
+      var size = Math.min(96, chip.clientHeight * 0.66, width / name.offsetWidth * 100);
+      name.style.fontSize = Math.max(14, Math.floor(size)) + 'px';
+    });
+  }
+  function layout(){
+    var count = Number(grid.getAttribute('data-count')) || 0, landscape = window.innerWidth > window.innerHeight;
+    grid.classList.toggle('rows', landscape ? count > 3 : count > 2);
+    fitNames();
+  }
+  window.addEventListener('resize', layout);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+  var drawn = '';
   function render(){
     if(!view) return;
-    var courts = (view.state && view.state.courts) || [];
+    var state = view.state || {}, courts = state.courts || [];
     showBanner(view.online ? '' : 'iPad 沒有連線。請確認 iPad 開著排場頁面並連上網路。');
-    if(!courts.length){ emptyPage('還沒收到 iPad 的場地資料'); return; }
+    if(!courts.length){ drawn = ''; emptyPage('還沒收到 iPad 的場地資料'); return; }
+    var next = JSON.stringify([state, view.online, sending]);
+    if(next === drawn) return;
+    drawn = next;
+    applyLook(state);
     grid.innerHTML = ''; grid.setAttribute('data-count', courts.length);
     courts.forEach(function(court){
-      var players = court.players || [];
+      var players = court.players || [], colors = court.colors || [], slots = court.slots || [];
       var card = el('section', 'court'); card.setAttribute('aria-label', courtName(court));
       var top = el('div', 'court-top'), no = el('div', 'court-no', courtNo(court));
       no.appendChild(el('small', '', '號場')); top.appendChild(no);
       top.appendChild(el('span', 'court-count', players.length + ' 人')); card.appendChild(top);
-      var names = el('div', 'names');
-      if(players.length) players.forEach(function(name){ names.appendChild(el('span', '', name)); });
-      else names.appendChild(el('span', 'empty', '目前沒有人'));
+      var names = el('div', 'names look-preview');
+      players.forEach(function(name, i){
+        var chip = el('div', 'look-chip'), slot = slots[i] >= 1 && slots[i] <= 4 ? slots[i] : i + 1;
+        chip.appendChild(el('span', '', name));
+        chip.style.setProperty('--player-color', /^#[0-9a-f]{6}$/i.test(colors[i] || '') ? colors[i] : '#bfdbfe');
+        chip.style.gridArea = Math.ceil(slot / 2) + ' / ' + (slot % 2 ? 1 : 2);
+        names.appendChild(chip);
+      });
+      if(!players.length) names.appendChild(el('span', 'empty', '目前沒有人'));
       card.appendChild(names);
       var btn = el('button', 'down', '下場'); btn.type = 'button';
       btn.setAttribute('data-court', court.zone); btn.setAttribute('aria-label', courtName(court) + '下場');
@@ -119,6 +198,7 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;}
       btn.onclick = function(){ openConfirm(court); };
       card.appendChild(btn); grid.appendChild(card);
     });
+    layout();
   }
 
   function nameGrid(list, cls){ var g = el('div', 'sheet-names' + (cls ? ' ' + cls : '')); list.forEach(function(n){ g.appendChild(el('span', '', n)); }); return g; }

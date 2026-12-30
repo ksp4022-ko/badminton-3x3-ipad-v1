@@ -235,6 +235,7 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 休息區名單固定在預備區右側（左右分區橫放時在預備區下方），一欄放不下變兩欄，再多才滑動並淡出邊緣（`sizeRestArea`）。
 - 工具列固定時多一塊「快速休息」（`#quickRestButton`）：先點人再點它就送去休息，不顯示名單、一次一人；未選人時的說明文字跟著「輔助說明」開關隱藏；沿用 `moveSelectedToRest`。使用者指定，不做拖曳。
 - 測試：`node tools/board-look-test.js`。
+- 手機遙控頁 `remote.html` 同步排場樣式：sync 的 state 多帶 `look`、`bg`、各場 `colors`／`slots`（`players` 仍是純名字；Worker 原樣存放，不用改）。場地與貼紙直接用 `board-look.css` 的 `.look-preview`／`.look-chip`。名字自動放大填滿；直放 3～4 面場、橫放 4 面場改橫排（場號左、下場右）。
 
 ## 檢查與發布
 

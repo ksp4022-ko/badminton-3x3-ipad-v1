@@ -20,6 +20,7 @@ function fakeRemote(){
   return err(404,'NOT_FOUND');
  };
 }
+const MODERN_UA='Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
 const LEGACY_UA='Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 Version/12.1.2 Mobile/15E148 Safari/604.1';
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
@@ -27,7 +28,7 @@ const LEGACY_UA='Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605
   const base='http://127.0.0.1:'+server.address().port;
   for(const legacy of [false,true]){
    const handler=fakeRemote();
-   const ipad=await browser.newContext(Object.assign({viewport:{width:1180,height:820},hasTouch:true},legacy?{userAgent:LEGACY_UA}:{}));
+   const ipad=await browser.newContext(Object.assign({viewport:{width:1180,height:820},hasTouch:true,userAgent:legacy?LEGACY_UA:MODERN_UA}));
    await ipad.addInitScript(api=>{window.__COURT_REMOTE_API=api;},API);await ipad.route('https://remote.test/**',handler);
    const page=await ipad.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(base+'/index.html');await page.waitForFunction(()=>!!window.__badmintonIpadV1);
@@ -47,6 +48,17 @@ const LEGACY_UA='Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605
    const fits=await ph.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+1);assert.equal(fits,true);
    assert.deepEqual(await ph.locator('.court').nth(1).locator('.names span').allInnerTexts(),['P4','P5','P6','P7']);
    assert.match(await ph.locator('#status').innerText(),/已連線/);
+   // 手機頁跟著排場樣式；舊 iPad 沒有外觀選項，維持預設。直放、橫放都一頁看完且名字不截斷。
+   await page.evaluate(()=>{const api=window.__badmintonIpadV1,st=api.getState();Object.assign(st.settings,{lookCourt:'green',lookSticker:'card'});st.players[0].color='#fde68a';st.players[1].name='Alexander';api.setState(st);api.applyBoardLook();});
+   await ph.waitForFunction(()=>[...document.querySelectorAll('.look-chip')].some(c=>c.textContent==='Alexander'),null,{timeout:10000});
+   assert.equal(await ph.evaluate(()=>document.querySelector('.look-chip').style.getPropertyValue('--player-color')),'#fde68a');
+   const modern=await page.evaluate(()=>window.__badmintonIpadV1.boardLookSupported());
+   assert.equal(await ph.evaluate(()=>/look-court-green/.test(document.documentElement.className)&&/look-sticker-card/.test(document.documentElement.className)),modern);
+   for(const [width,height] of [[750,330],[667,300],[390,664]]){
+    await ph.setViewportSize({width,height});await ph.waitForTimeout(150);
+    assert.deepEqual(await ph.evaluate(()=>{const e=document.documentElement,bad=[];if(e.scrollHeight>innerHeight+1||e.scrollWidth>innerWidth+1)bad.push('scroll');document.querySelectorAll('.look-chip').forEach(c=>{if(c.firstChild.offsetWidth>c.clientWidth)bad.push('cut '+c.textContent);});document.querySelectorAll('.down').forEach(b=>{const r=b.getBoundingClientRect();if(r.width<44||r.height<44)bad.push('small button');});return bad;}),[],width+'x'+height);
+   }
+   await ph.setViewportSize({width:390,height:844});
    // cancel does nothing
    await ph.click('.down[data-court="court2"]');await ph.locator('#mask.show').waitFor();await ph.click('#cancelBtn');
    await page.waitForTimeout(3500);assert.equal(await page.evaluate(()=>window.__badmintonIpadV1.getState().players.find(p=>p.id==='p4').games),0);
