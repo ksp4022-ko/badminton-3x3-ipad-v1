@@ -231,8 +231,9 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 
 2.8.0 排場外觀選項（使用者要求全部做成可自行搭配的選項，放在系統配色下）：
 - `BOARD_LOOKS`／`applyBoardLook()`（index.html）依 `settings.look*` 切換 `<html>` 的 `look-*` 類別，樣式在 `board-look.css`（不進 build-themes）。只在 `modernIpad` 生效；全部空白即原本畫面，為預設。
-- 選項：版面、場地底圖、球網、休息區位置、人員貼紙、工具列、下場按鈕，另有「一鍵搭配」。
-- 休息區依人數一排／兩排（右側則一欄／兩欄），再多才滑動並淡出邊緣（`sizeRestArea`）。
+- 選項：版面、場地底圖、球網、人員貼紙、工具列、下場按鈕，另有「一鍵搭配」。
+- 休息區名單固定在預備區右側（左右分區橫放時在預備區下方），一欄放不下變兩欄，再多才滑動並淡出邊緣（`sizeRestArea`）。
+- 工具列固定時多一塊「快速休息」（`#quickRestButton`）：先點人再點它就送去休息，不顯示名單、一次一人；沿用 `moveSelectedToRest`。使用者指定，不做拖曳。
 - 測試：`node tools/board-look-test.js`。
 
 ## 檢查與發布

@@ -53,26 +53,27 @@ const layoutProblems = (page) => page.evaluate(() => {
     await page.waitForFunction(() => window.__badmintonIpadV1.getState().players.filter((p) => p.zone === 'court1' && p.games === 1).length === 4);
     await page.waitForTimeout(500);
     const id = await page.evaluate(() => window.__badmintonIpadV1.getState().players.find((p) => p.zone === 'next2').id);
-    await page.tap('#nextRow [data-player-id="' + id + '"]'); await page.waitForTimeout(400); await page.tap('.rest-board-empty');
+    await page.tap('#nextRow [data-player-id="' + id + '"]'); await page.waitForTimeout(400); await page.waitForFunction(() => /^快速休息：送 .+ 去休息$/.test(document.getElementById('quickRestButton').getAttribute('aria-label'))); await page.tap('#quickRestButton');
     await page.waitForFunction((id) => window.__badmintonIpadV1.getState().players.find((p) => p.id === id).zone === 'rest', id);
     assert.equal(await page.evaluate(() => window.__badmintonIpadV1.getState().settings.floating.y), y);
     await page.tap('#floatButton'); await page.waitForFunction(() => document.body.classList.contains('admin-panel-open'));
     // 每種組合與人數都不重疊、不截字；休息區人多時變兩排。
     await page.evaluate(() => window.__badmintonIpadV1.openPanel && document.body.classList.contains('admin-panel-open') && document.querySelector('#floatPanel button').click());
     await page.reload(); await page.waitForFunction(() => window.StatusAdmin);
-    for (const lookLayout of ['big', 'split']) for (const lookBar of ['side', 'bottom']) for (const lookSticker of ['', 'card', 'pill', 'outline', 'tilt']) for (const lookRest of ['', 'right']) for (const [total, courts] of [[16, 2], [26, 2], [22, 3]]) {
-      await seed(page, total, courts, { lookLayout, lookBar, lookSticker, lookRest, lookCourt: 'blue', lookNet: 'on', lookDown: 'fixed' });
-      const bad = await layoutProblems(page); assert.deepEqual(bad, [], bad.slice(0, 4).join(' | ') + ' @ ' + [lookLayout, lookBar, lookSticker, lookRest, total, courts].join('/'));
+    for (const lookLayout of ['big', 'split']) for (const lookBar of ['side', 'bottom']) for (const lookSticker of ['', 'card', 'pill', 'outline', 'tilt']) for (const [total, courts] of [[16, 2], [26, 2], [22, 3], [28, 4]]) {
+      await seed(page, total, courts, { lookLayout, lookBar, lookSticker, lookCourt: 'blue', lookNet: 'on', lookDown: 'fixed' });
+      const bad = await layoutProblems(page); assert.deepEqual(bad, [], bad.slice(0, 4).join(' | ') + ' @ ' + [lookLayout, lookBar, lookSticker, total, courts].join('/'));
     }
-    await seed(page, 26, 2, { lookLayout: 'big', lookRest: '', lookBar: 'bottom' });
+    await seed(page, 26, 2, { lookLayout: 'big', lookBar: 'bottom' });
     assert.equal(await page.evaluate(() => document.getElementById('nextRow').style.getPropertyValue('--rest-lines')), '2');
+    assert(await page.evaluate(() => { const rest = document.querySelector('[data-zone-card="rest"]').getBoundingClientRect(), next = document.querySelector('[data-zone-card="next2"]').getBoundingClientRect(); return rest.left >= next.right && Math.abs(rest.top - next.top) < 2; }), '休息區在預備區右側');
     // 一鍵「原本」全部還原。
-    await login(page); await page.click('.look-group[aria-label="一鍵搭配"] .look-choice:first-child'); assert.equal(await looks(page), '');
+    await login(page); await page.click('.look-group[aria-label="一鍵搭配"] .look-choice:first-child'); assert.equal(await looks(page), ''); assert.equal(await page.locator('#quickRestButton').count(), 0);
     assert.deepEqual(errors, []); await context.close(); console.log('PASS new iPad looks');
 
     // 舊 iPad：設定存在也不套用，選項停用。
     const old = await open(browser, '12_5_7');
-    await seed(old.page, 16, 2, { lookLayout: 'big', lookCourt: 'green', lookSticker: 'pill', lookBar: 'side' }); assert.equal(await looks(old.page), '');
+    await seed(old.page, 16, 2, { lookLayout: 'big', lookCourt: 'green', lookSticker: 'pill', lookBar: 'side' }); assert.equal(await looks(old.page), ''); assert.equal(await old.page.locator('#quickRestButton').count(), 0);
     assert.equal(await old.page.evaluate(() => [...document.querySelectorAll('.look-choice')].every((b) => b.disabled)), true);
     assert.deepEqual(old.errors, []); await old.context.close(); console.log('PASS legacy unchanged');
   } finally { await browser.close(); }

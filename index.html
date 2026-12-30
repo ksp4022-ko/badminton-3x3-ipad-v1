@@ -1761,7 +1761,7 @@
   }
 
   // 排場外觀選項：只在新 iPad 生效，樣式在 board-look.css；全部空白就是原本畫面。
-  const BOARD_LOOKS = { lookLayout:['big','split'], lookCourt:['green','blue','wood'], lookSticker:['card','pill','outline','tilt'], lookBar:['side','bottom'], lookDown:['fixed'], lookNet:['on'], lookRest:['right'] };
+  const BOARD_LOOKS = { lookLayout:['big','split'], lookCourt:['green','blue','wood'], lookSticker:['card','pill','outline','tilt'], lookBar:['side','bottom'], lookDown:['fixed'], lookNet:['on'] };
   function hasLook(name){ return document.documentElement.classList.contains(name); }
   function boardLookSupported(){ return hasLook('modernIpad'); }
   function applyBoardLook(){
@@ -1777,21 +1777,38 @@
     clearPlayerNameFitCache();
     render();
   }
-  // 休息區跟著人數長大：一排放不下變兩排（或兩欄），再多才滑動並淡出邊緣。
+  // 休息區在預備區右側（左右分區橫放時在下方）：一欄放不下變兩欄，再多才滑動並淡出邊緣。
   function sizeRestArea(){
-    if(!hasLook('look-strip')){ $('nextRow').classList.remove('rest-right'); return; }
-    const row = $('nextRow'), grid = row.querySelector('.rest-board-grid');
-    if(!hasLook('look-strip') || !grid) return;
-    const right = hasLook('look-rest-right') && !(hasLook('look-layout-split') && window.innerWidth > window.innerHeight);
-    const cells = restPlayers().length + 1;
+    const row = $('nextRow');
+    if(!hasLook('look-strip')){ row.classList.remove('rest-right'); return; }
+    const grid = row.querySelector('.rest-board-grid');
+    if(!grid) return;
+    const landscape = window.innerWidth > window.innerHeight;
+    const right = !(hasLook('look-layout-split') && landscape);
+    const count = restPlayers().length;
     row.classList.toggle('rest-right', right);
     row.style.setProperty('--rest-lines', 1);
-    row.classList.toggle('rest-more', false);
-    const fits = right ? Math.max(1, Math.floor((grid.clientHeight + 6) / 56)) : Math.max(1, Math.floor((grid.clientWidth + 6) / 106));
-    const lines = cells > fits ? 2 : 1;
+    row.classList.remove('rest-more');
+    const fits = Math.max(1, Math.floor(right ? (grid.clientHeight + 6) / 56 : (grid.clientWidth + 6) / 106));
+    const narrow = right && landscape && row.querySelectorAll('.zone-card').length > 4;
+    const lines = count > fits && !narrow ? 2 : 1;
     row.style.setProperty('--rest-lines', lines);
-    document.documentElement.style.setProperty('--bar-lines', right ? 1 : lines);
-    row.classList.toggle('rest-more', cells > fits * 2);
+    row.classList.toggle('rest-more', count > fits * lines);
+  }
+  // 工具列固定時多一塊「快速休息」：先點人，再點這裡送去休息區。
+  let quickRestButton = null;
+  function renderQuickRest(){
+    if(!quickRestButton) return;
+    const group = $('floatingGroup');
+    const docked = hasLook('look-bar');
+    if(!docked){ if(quickRestButton.parentNode) quickRestButton.parentNode.removeChild(quickRestButton); return; }
+    if(quickRestButton.parentNode !== group) group.appendChild(quickRestButton);
+    const p = selectedPlayer ? getPlayer(selectedPlayer.playerId) : null;
+    const ready = Boolean(p && p.zone !== 'rest');
+    const text = ready ? '送 ' + p.name + ' 去休息' : (p ? '已在休息區' : '點選人後，點這裡休息');
+    quickRestButton.classList.toggle('ready', ready);
+    quickRestButton.setAttribute('aria-label', '快速休息：' + text);
+    quickRestButton.innerHTML = '<span class="quick-rest-title">快速休息</span><span class="quick-rest-text">' + escapeHtml(text) + '</span><span class="quick-rest-count">' + restPlayers().length + '人</span>';
   }
   function nameTouchesBadge(nameEl){
     const badge = nameEl.parentNode.querySelector('.games');
@@ -2040,6 +2057,7 @@
       banner.classList.remove('show');
       btn.classList.remove('has-selected');
     }
+    renderQuickRest();
   }
 
   function readableTextColor(color){
@@ -5598,6 +5616,12 @@
     tap('hidePlayerDetailBtn', () => showAdminDetail(''));
     tap('hideGamesDetailBtn', () => showAdminDetail(''));
     tap('moveRestBtn', moveSelectedToRest);
+    quickRestButton = document.createElement('button');
+    quickRestButton.type = 'button';
+    quickRestButton.id = 'quickRestButton';
+    quickRestButton.className = 'floating-button quick-rest';
+    setStableTap(quickRestButton, moveSelectedToRest);
+    renderQuickRest();
     tap('adminLoginBtn', adminLogin);
     tap('freeModeBtn', () => setArrangeMode('free'));
     tap('autoModeBtn', () => { setArrangeMode('auto'); showToast('已切換'); });
