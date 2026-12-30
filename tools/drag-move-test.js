@@ -46,7 +46,9 @@ async function modern(browser, tag, look) {
   // 休息區與快速休息。
   // 預設版面的休息區可能只露出左半，放在看得到的部分。
   const rest = await page.locator('.rest-board-card').boundingBox(); assert(rest.x < 1120, 'rest card visible: ' + JSON.stringify(rest));
-  await drag(chip('p8'), { x: rest.x + 40, y: rest.y + 30 }, { during: async () => { assert.equal(await page.locator('.rest-board-card.drag-over').count(), 1); await shot('2'); } });
+  // 浮動工具列蓋住左側貼紙的左半，從露出的右側按住。
+  const p8 = await page.locator(chip('p8')).boundingBox();
+  await drag({ x: p8.x + p8.width - 18, y: p8.y + p8.height / 2 }, { x: rest.x + 40, y: rest.y + 30 }, { during: async () => { assert.equal(await page.locator('.rest-board-card.drag-over').count(), 1); await shot('2'); } });
   assert.equal(await where('p8'), 'rest:null'); await clean();
   if (look.lookBar) { await drag(chip('p4'), '#quickRestButton', { during: () => shot('3') }); assert.equal(await where('p4'), 'rest:null'); await clean(); }
   // 空白處與原位：彈回，紀錄不變。

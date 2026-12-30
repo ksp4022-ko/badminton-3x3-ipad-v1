@@ -1,9 +1,9 @@
 {
   "name": "badminton-3x3-ipad-v1",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "private": true,
   "scripts": {
-    "test": "node tools/ipad-compat-test.js && node tools/ipad-layout-test.js && node tools/ipad-behavior-test.js && node tools/voice-sync-test.js && node tools/keyboard-court-down-test.js && node tools/court-remote-test.js && node tools/rotation-test.js && node tools/update-check-test.js && node tools/board-look-test.js && node tools/roster-import-test.js && node tools/ipad-touch-test.js && node tools/drag-move-test.js && node tools/console-layout-test.js",
+    "test": "node tools/ipad-compat-test.js && node tools/ipad-layout-test.js && node tools/ipad-behavior-test.js && node tools/voice-sync-test.js && node tools/keyboard-court-down-test.js && node tools/court-remote-test.js && node tools/rotation-test.js && node tools/update-check-test.js && node tools/board-look-test.js && node tools/roster-import-test.js && node tools/ipad-touch-test.js && node tools/drag-move-test.js && node tools/console-layout-test.js && node tools/undo-step-test.js",
     "voice:sync": "node tools/voice-sync.js",
     "test:visual": "node tools/ipad-visual-test.js && node tools/light-trail-test.js",
     "test:integrated-preview": "node tools/integrated-preview-test.js",

@@ -90,10 +90,11 @@
   if(document.documentElement.classList.contains('modernIpad'))addSetting(inner,'按住拖動貼紙','dragMoveEnabled');
   var observer=new MutationObserver(function(){if(display.parentNode===oldCard)oldCard.hidden=true;});observer.observe(display,{attributes:true,attributeFilter:['hidden','class']});
  }
- window.BoardPreview={onRender:onRender,captureMove:captureMove,enteringCourt:enteringCourt};
+ function leavingCourt(zone){delete entering[zone];}
+ window.BoardPreview={leavingCourt:leavingCourt,onRender:onRender,captureMove:captureMove,enteringCourt:enteringCourt};
  document.body.classList.add('preview-test');if(api.setupTestMode)document.body.classList.add('console-alpha');setupAdmin();snapRowEnd();if(!legacy)api.applyBoardLook();
- var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.12.0';document.head.appendChild(adminStyle);
- var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.12.0';document.body.appendChild(adminScript);
+ var adminStyle=document.createElement('link');adminStyle.rel='stylesheet';adminStyle.href='./integrated-admin.css?v=2.13.0';document.head.appendChild(adminStyle);
+ var adminScript=document.createElement('script');adminScript.src='./integrated-admin.js?v=2.13.0';document.body.appendChild(adminScript);
  mountHeads();setInterval(tick,250);
  new MutationObserver(function(){if(!legacy)requestAnimationFrame(mountHeads);}).observe(document.getElementById('courtRow'),{childList:true});
  document.addEventListener('visibilitychange',function(){if(document.hidden){clearMove();pending=[];}tick();});

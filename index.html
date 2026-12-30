@@ -1032,7 +1032,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.12.0';
+  const APP_VERSION = '2.13.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1524,6 +1524,90 @@
 
   function validZone(zone){ return zone === 'rest' || COURTS.includes(zone) || NEXTS.includes(zone); }
   function activeCourts(){ return COURTS.slice(0, Number(state.settings.courtCount)); }
+  // 回復上一步（新 iPad 排場）：下場、移動貼紙、上場、重組、隨機填滿都可退回，最多 20 步；關掉 App 就清空。
+  const UNDO_LIMIT = 20;
+  const UNDO_BOARD_ACTIONS = ['moveToRest','movePlayer','courtDown','autoCourtDown','nextUp','autoNextUp','regroupNext','randomFillCourts','undoStep'];
+  const UNDO_HARMLESS_ACTIONS = ['renamePlayer','addPlayer'];
+  const UNDO_KEEP_FIELDS = ['id','name','color','marked','isActive','sortOrder','updatedAt'];
+  let undoSteps = [];
+  let undoButton = null;
+  function undoSupported(){ return document.documentElement.classList.contains('modernIpad'); }
+  function undoPositions(players){
+    return JSON.stringify(players.map(function(p){ return [p.id, p.zone, p.slot, Number(p.games) || 0]; }));
+  }
+  function beginUndoStep(){
+    if(!undoSupported()) return null;
+    const last = state.gameLog[state.gameLog.length - 1];
+    return { players:clone(state.players), played:clone(state.playedTogether || {}), lastLogId:last ? last.logId : '', callPlayers:clone(state.settings.lastCallPlayers || []), callCourt:state.settings.lastCallCourt || null };
+  }
+  function commitUndoStep(step, label, court){
+    if(!step || undoPositions(step.players) === undoPositions(state.players)) return;
+    step.label = label;
+    step.court = court || null;
+    undoSteps.push(step);
+    if(undoSteps.length > UNDO_LIMIT) undoSteps.shift();
+    renderUndoButton();
+  }
+  function clearUndoSteps(){ undoSteps = []; renderUndoButton(); }
+  function restoreUndoStep(step){
+    const calledCourt = state.settings.lastCallCourt || null;
+    step.players.forEach(function(old){
+      const p = state.players.find(function(item){ return item.id === old.id; });
+      if(!p) return;
+      Object.keys(p).forEach(function(key){ if(!UNDO_KEEP_FIELDS.includes(key)) delete p[key]; });
+      Object.keys(old).forEach(function(key){ if(!UNDO_KEEP_FIELDS.includes(key)) p[key] = old[key]; });
+      p.updatedAt = nowIso();
+    });
+    state.playedTogether = step.played;
+    state.settings.lastCallPlayers = step.callPlayers;
+    state.settings.lastCallCourt = step.callCourt;
+    // 退回的下場不能留在對戰紀錄；期間的改名、新增球員照留。
+    const mark = state.gameLog.findIndex(function(log){ return log.logId === step.lastLogId; });
+    state.gameLog = state.gameLog.filter(function(log, i){ return i <= mark || !UNDO_BOARD_ACTIONS.includes(log.action); });
+    logAction('undoStep','board',[],'回復上一步：' + step.label);
+    if(step.court){
+      // 正在呼叫錯的人：整串停掉，不只停目前這一句。
+      speechCallToken += 1;
+      stopCurrentCallAudio();
+      try{ if(window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); }catch(err){}
+      [step.court, calledCourt].forEach(function(zone){
+        if(!zone) return;
+        if(courtHighlightZone === zone) courtHighlightZone = null;
+        delete courtHighlightExpiry[zone];
+        clearStaticCourtHighlight(zone);
+        removeCourtCallTarget(zone);
+        if(window.BoardPreview && window.BoardPreview.leavingCourt) window.BoardPreview.leavingCourt(zone);
+      });
+    }
+  }
+  async function undoLastStep(){
+    const step = undoSteps[undoSteps.length - 1];
+    if(!step){ showToast('目前沒有可回復的動作'); return false; }
+    if($('modalMask').classList.contains('show') || (stickerDrag && stickerDrag.lifted)) return false;
+    if(courtEntryAnimationBusy()){ showToast('上場動畫進行中，請稍後再按'); return false; }
+    if(step.court){
+      const ok = await confirmDialog('回復上一步', '取消「' + step.label + '」？場上與預備區會回到之前的位置，場次也會減回來。', '', '回復');
+      if(!ok) return false;
+      // 確認期間若有其他動作（例如手機遙控下場），不能退錯步。
+      if(undoSteps[undoSteps.length - 1] !== step || courtEntryAnimationBusy()){ showToast('畫面已變動，請再按一次'); return false; }
+    }
+    undoSteps.pop();
+    restoreUndoStep(step);
+    renderUndoButton();
+    setSelectedPlayer(null);
+    saveState();
+    showToast('已回復：' + step.label);
+    render();
+    return true;
+  }
+  function renderUndoButton(){
+    if(!undoButton) return;
+    const step = undoSteps[undoSteps.length - 1];
+    undoButton.classList.toggle('ready', Boolean(step));
+    undoButton.setAttribute('aria-disabled', String(!step));
+    undoButton.setAttribute('aria-label', step ? '回復上一步：' + step.label : '回復上一步（目前沒有動作）');
+  }
+
   function regroupBoardFingerprint(){
     return JSON.stringify([state.settings.courtCount,activeNexts(),activePlayers().map(function(p){ return [p.id,p.zone,p.slot]; }).sort(function(a,b){ return String(a[0]).localeCompare(String(b[0])); })]);
   }
@@ -1541,6 +1625,7 @@
     if(!canRegroupNext()){ showToast('至少兩組有人，且一組有兩人以上才能重組'); return false; }
     const groups = nextRegroupGroups();
     const players = [].concat.apply([],groups);
+    const undoStep = beginUndoStep();
     const original = players.map(function(p){ return {id:p.id,zone:p.zone,slot:p.slot,manualGroup:p.manualGroup===true}; });
     function combinations(list){
       let offset = 0;
@@ -1571,6 +1656,7 @@
     shuffled.forEach(function(p,index){ p.zone=original[index].zone;p.slot=original[index].slot;delete p.manualGroup; });
     nextRegroupUndo={original:original,fingerprint:regroupBoardFingerprint()};
     logAction('regroupNext','next',shuffled.map(function(p){return p.name;}),'預備區重組');
+    commitUndoStep(undoStep, '預備區重組');
     saveState();render();showToast('預備區已重組');return true;
   }
 
@@ -1579,6 +1665,7 @@
       nextRegroupUndo=null;renderPanel();return false;
     }
     const original=nextRegroupUndo.original;
+    if(undoSteps.length && undoSteps[undoSteps.length - 1].label === '預備區重組'){ undoSteps.pop(); renderUndoButton(); }
     nextRegroupUndo=null;
     original.forEach(function(item){const p=state.players.find(function(player){return player.id===item.id;});if(p){p.zone=item.zone;p.slot=item.slot;if(item.manualGroup)p.manualGroup=true;else delete p.manualGroup;}});
     saveState();render();showToast('已復原預備區重組');return true;
@@ -1658,6 +1745,7 @@
   }
 
   function logAction(action, zone, players, note){
+    if(undoSteps.length && !UNDO_BOARD_ACTIONS.includes(action) && !UNDO_HARMLESS_ACTIONS.includes(action)) clearUndoSteps();
     state.gameLog.push({ logId:uid('L'), time:nowIso(), action, zone, players:Array.isArray(players)?players:[], note:note || '' });
     if(state.gameLog.length > 1000) state.gameLog = state.gameLog.slice(-1000);
   }
@@ -2379,6 +2467,7 @@
     if(!p || !validZone(targetZone)) return false;
     const oldZone = p.zone;
     const oldSlot = p.slot;
+    const undoStep = beginUndoStep();
     if(window.BoardPreview && validZone(targetZone) && (targetZone === 'rest' || SLOTS.includes(Number(targetSlot)))){
       try{ window.BoardPreview.captureMove(playerId, targetZone, Number(targetSlot), fromRect); }catch(err){ console.warn('Preview move animation skipped'); }
     }
@@ -2389,6 +2478,7 @@
       p.manualGroup = false;
       p.updatedAt = nowIso();
       logAction('moveToRest','rest',[p.name],`${zoneLabel(oldZone)} → 休息區`);
+      commitUndoStep(undoStep, p.name + ' 回休息區');
       saveState();
       return true;
     }
@@ -2406,6 +2496,7 @@
     p.updatedAt = nowIso();
     if(oldZone !== targetZone) lockManualGroups(target && target.id !== p.id ? [targetZone, oldZone] : [targetZone]);
     logAction('movePlayer',targetZone,[p.name],`${zoneLabel(oldZone)} → ${zoneLabel(targetZone)} #${targetSlot}`);
+    commitUndoStep(undoStep, target && target.id !== p.id ? p.name + ' 和 ' + target.name + ' 互換' : '移動 ' + p.name);
     saveState();
     return true;
   }
@@ -2443,6 +2534,7 @@
       showToast('上場動畫進行中');
       return false;
     }
+    const undoStep = beginUndoStep();
     players.forEach(p => { p.games = (Number(p.games)||0)+1; p.updatedAt=nowIso(); });
     recordPlayedTogether(players);
     if(state.settings.autoArrangeMode){
@@ -2452,6 +2544,7 @@
       logAction('courtDown',courtZone,players.map(p=>p.name),'下場並場次 +1');
     }
     if(selectedPlayer && players.some(p => p.id === selectedPlayer.playerId)) setSelectedPlayer(null);
+    commitUndoStep(undoStep, `${zoneLabel(courtZone)} 下場`, courtZone);
     saveState();
     showToast(`${zoneLabel(courtZone)} 已下場`);
     render();
@@ -3028,9 +3121,11 @@
     if(players.length === 0){ showToast('這組 Next 沒有人'); return; }
     const court = firstEmptyCourt();
     if(!court){ await alertDialog('目前沒有空球場', '沒有完全空的 Court，所有位置不動。'); return; }
+    const undoStep = beginUndoStep();
     if(state.settings.autoArrangeMode){
       if(nextZone === 'next1' && rotateModeOn()) topUpNext1(true);
       await autoNextUpToCourt(nextZone, court, false);
+      commitUndoStep(undoStep, `${zoneLabel(nextZone)} 上場`, court);
       saveState();
       render();
       return;
@@ -3042,6 +3137,7 @@
     state.settings.lastCallPlayers = names;
     state.settings.lastCallCourt = court;
     logAction('nextUp',court,names,`${zoneLabel(nextZone)} 上場到 ${zoneLabel(court)}`);
+    commitUndoStep(undoStep, `${zoneLabel(nextZone)} 上場`, court);
     markCourtCallTarget(court);
     saveState();
     showToast(`${zoneLabel(nextZone)} 已上場`);
@@ -3190,6 +3286,7 @@
     const ok2 = await confirmDialog('再次確認','真的要清空全部資料？此動作無法復原。','');
     if(!ok2) return;
     state = defaultState();
+    clearUndoSteps();
     setSelectedPlayer(null);
     isAdmin = false;
     clearAdminUnlock();
@@ -3251,6 +3348,7 @@
     if(empty.length === 0){ await alertDialog('場地已滿', 'Court 與 Next 都已滿，所有位置不動。'); return; }
     const rest = restPlayers();
     if(rest.length === 0){ showToast('休息區目前沒有人'); return; }
+    const undoStep = beginUndoStep();
     const shuffled = rest.slice().sort(() => Math.random() - 0.5);
     const count = Math.min(empty.length, shuffled.length);
     const moved = [];
@@ -3262,6 +3360,7 @@
       moved.push(p.name);
     }
     logAction('randomFillCourts','courts-next',moved,'隨機填滿 Court 與 Next 空格');
+    commitUndoStep(undoStep, '隨機填滿');
     saveState();
     render();
     if(count < shuffled.length) await alertDialog('場地已滿', '場地已滿，剩餘人員留在休息區。');
@@ -5829,6 +5928,16 @@
     quickRestButton.className = 'floating-button quick-rest';
     setStableTap(quickRestButton, moveSelectedToRest);
     renderQuickRest();
+    if(undoSupported()){
+      undoButton = document.createElement('button');
+      undoButton.type = 'button';
+      undoButton.id = 'undoStepButton';
+      undoButton.className = 'floating-button undo-step';
+      undoButton.innerHTML = '<svg class="undo-step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12H8"/></svg><span class="undo-step-text">上一步</span>';
+      setStableTap(undoButton, undoLastStep);
+      $('floatingGroup').insertBefore(undoButton, $('speakerButton'));
+      renderUndoButton();
+    }
     tap('adminLoginBtn', adminLogin);
     tap('freeModeBtn', () => setArrangeMode('free'));
     tap('autoModeBtn', () => { setArrangeMode('auto'); showToast('已切換'); });
@@ -6062,6 +6171,7 @@
       getState:function(){ return clone(state); },
       setState:function(nextState){
         state = normalizeState(nextState || {});
+        clearUndoSteps();
         setSelectedPlayer(null);
         saveState();
         render();
@@ -6080,6 +6190,7 @@
       },
       handleBoardInteraction:handleBoardInteraction,
       courtDown:courtDown,
+      undoLastStep:undoLastStep,
       nextUp:nextUp,
       selectPlayer:selectPlayer,
       regroupNextPlayers:regroupNextPlayers,
@@ -6177,12 +6288,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.12.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.12.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.12.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.13.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.13.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.13.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.12.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.13.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
