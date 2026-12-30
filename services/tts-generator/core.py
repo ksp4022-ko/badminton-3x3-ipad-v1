@@ -10,6 +10,19 @@ VOICE_SPECS = {
     "zh-TW": {"voice": "zh-TW-HsiaoChenNeural", "rate": "+0%"},
     "en-US": {"voice": "en-US-AnaNeural", "rate": "-35%"},
 }
+# Optional choices from the scheduler console. A request without them keeps VOICE_SPECS.
+VOICE_OPTIONS = {
+    "zh-TW": {
+        "voice": ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "zh-TW-YunJheNeural"),
+        "rate": ("-20%", "+0%", "+20%"),
+    },
+    "en-US": {
+        "voice": ("en-US-AnaNeural", "en-US-AriaNeural", "en-US-JennyNeural", "en-US-GuyNeural"),
+        "rate": ("-50%", "-35%", "-15%"),
+    },
+}
+DEFAULT_PITCH = "+0Hz"
+PITCH_OPTIONS = ("-20Hz", DEFAULT_PITCH, "+20Hz")
 SILENCE_FILTER = (
     "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-55dB:"
     "start_silence=0.02:stop_periods=1:stop_duration=0.08:"
@@ -51,19 +64,39 @@ def voice_spec_for_language(language):
     return VOICE_SPECS[language]
 
 
+def choose_option(data, field, allowed, default):
+    value = data.get(field)
+    if value is None or value == "":
+        return default
+    if value not in allowed:
+        raise TtsError("UNSUPPORTED_VOICE_OPTION", "Voice option is not supported", 400)
+    return value
+
+
+def voice_spec_header(request):
+    return "|".join((request["voice"], request["rate"], request["pitch"]))
+
+
 def validate_generate_request(payload):
     data = payload if isinstance(payload, dict) else {}
     text = normalize_request_text(data.get("text"))
     language = str(data.get("language") or "").strip()
     spec = voice_spec_for_language(language)
-    return {"text": text, "language": language, "voice": spec["voice"], "rate": spec["rate"]}
+    options = VOICE_OPTIONS[language]
+    return {
+        "text": text,
+        "language": language,
+        "voice": choose_option(data, "voice", options["voice"], spec["voice"]),
+        "rate": choose_option(data, "rate", options["rate"], spec["rate"]),
+        "pitch": choose_option(data, "pitch", PITCH_OPTIONS, DEFAULT_PITCH),
+    }
 
 
 class EdgeTtsProvider:
-    async def synthesize(self, text, voice, rate, output_path):
+    async def synthesize(self, text, voice, rate, pitch, output_path):
         import edge_tts
 
-        communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
+        communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
         await communicate.save(str(output_path))
 
 
@@ -108,7 +141,7 @@ async def generate_audio(payload, provider=None, normalizer=None):
     with tempfile.TemporaryDirectory() as temp_dir:
         raw_path = Path(temp_dir) / "raw.mp3"
         normalized_path = Path(temp_dir) / "normalized.mp3"
-        await provider.synthesize(request["text"], request["voice"], request["rate"], raw_path)
+        await provider.synthesize(request["text"], request["voice"], request["rate"], request["pitch"], raw_path)
         if not file_non_empty(raw_path):
             raise TtsError("TTS_EMPTY", "Generated audio is empty", 502)
         normalizer(raw_path, normalized_path)

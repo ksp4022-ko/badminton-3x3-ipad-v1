@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.13.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.14.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -269,6 +269,15 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - 工具列在下方時提示訊息改到工具列上方；工具列在右側時選取橫幅不再壓到工具列。
 - 上一步、重叫、預備三顆統一為 `.quick-tool`（同大小、同色、Lucide 線條圖示），文字跟 `helperTextEnabled` 開關；舊 iPad、手機、電腦維持原本兩顆。
 - 測試：`node tools/undo-step-test.js`。
+
+2.14.0 Edge 語音「合成選項」（控制台 → 語音，只限 `html.modernIpad`）：
+- `settings.voiceSynth`：中文聲音／語速、英文聲音／語速、共用音調；空值＝原本的 HsiaoChen/default 與 Ana/-35%，IndexedDB key 不變，既有音源不必重做。舊 iPad 一律用原設定。
+- `applyVoiceSynth` 先合成全部新音源再切換；任一句失敗就維持原聲音。舊音源不刪。
+- 選項清單三處必須一致：`VOICE_SYNTH_CHOICES`（index.html）、`services/tts-generator/core.py`、badminton-signup `worker/src/index.js`。
+- 後端以 `X-Voice-Spec` 回報實際使用的聲音；App 對不上就不存（表示 Render 或 Worker 尚未更新）。原設定的請求內容不變。
+- Worker 每分鐘 20 句，遇 429 會等待後自動繼續。
+- 部署順序：Render（本 repo `services/tts-generator`）→ Worker（`npm run deploy`，手動）→ App。
+- 測試：`node tools/voice-options-test.js`、`python3 -m unittest discover -s tests`（在 services/tts-generator）。
 
 ## 檢查與發布
 

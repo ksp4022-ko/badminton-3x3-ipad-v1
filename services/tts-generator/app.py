@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response
 
-from core import TtsError, expected_secret_from_env, generate_audio, validate_secret
+from core import TtsError, expected_secret_from_env, generate_audio, validate_secret, voice_spec_header
 
 
 app = FastAPI(title="Badminton TTS Generator")
@@ -17,11 +17,11 @@ async def generate(request: Request, authorization: str = Header(default="")):
     try:
         validate_secret(authorization, expected_secret_from_env())
         payload = await request.json()
-        audio, _ = await generate_audio(payload)
+        audio, spec = await generate_audio(payload)
         return Response(
             content=audio,
             media_type="audio/mpeg",
-            headers={"cache-control": "no-store"},
+            headers={"cache-control": "no-store", "x-voice-spec": voice_spec_header(spec)},
         )
     except TtsError as error:
         return JSONResponse(

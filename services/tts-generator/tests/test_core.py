@@ -10,6 +10,7 @@ from core import (
     generate_audio,
     validate_generate_request,
     validate_secret,
+    voice_spec_header,
 )
 
 
@@ -17,8 +18,8 @@ class FakeProvider:
     def __init__(self):
         self.calls = []
 
-    async def synthesize(self, text, voice, rate, output_path):
-        self.calls.append({"text": text, "voice": voice, "rate": rate})
+    async def synthesize(self, text, voice, rate, pitch, output_path):
+        self.calls.append({"text": text, "voice": voice, "rate": rate, "pitch": pitch})
         Path(output_path).write_bytes(b"raw-mp3")
 
 
@@ -44,6 +45,24 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(request["voice"], "en-US-AnaNeural")
         self.assertEqual(request["rate"], "-35%")
 
+    def test_voice_options(self):
+        request = validate_generate_request({
+            "text": "柯", "language": "zh-TW", "voice": "zh-TW-YunJheNeural", "rate": "+20%", "pitch": "-20Hz",
+        })
+        self.assertEqual(voice_spec_header(request), "zh-TW-YunJheNeural|+20%|-20Hz")
+        default = validate_generate_request({"text": "Chris", "language": "en-US"})
+        self.assertEqual(voice_spec_header(default), "en-US-AnaNeural|-35%|+0Hz")
+
+    def test_invalid_voice_options(self):
+        for extra in (
+            {"voice": "zh-TW-YunJheNeural"}, {"voice": "xx"}, {"voice": ["en-US-AnaNeural"]},
+            {"rate": "+20%"}, {"rate": 0}, {"pitch": "+99Hz"}, {"pitch": {}},
+        ):
+            with self.subTest(extra=extra):
+                with self.assertRaises(TtsError) as ctx:
+                    validate_generate_request(dict({"text": "Chris", "language": "en-US"}, **extra))
+                self.assertEqual(ctx.exception.code, "UNSUPPORTED_VOICE_OPTION")
+
     def test_invalid_requests(self):
         cases = [
             ({}, "TEXT_REQUIRED"),
@@ -65,7 +84,7 @@ class CoreTest(unittest.TestCase):
             normalizer=fake_normalizer,
         ))
         self.assertEqual(audio, b"normalized-mp3")
-        self.assertEqual(provider.calls, [{"text": "Chris", "voice": "en-US-AnaNeural", "rate": "-35%"}])
+        self.assertEqual(provider.calls, [{"text": "Chris", "voice": "en-US-AnaNeural", "rate": "-35%", "pitch": "+0Hz"}])
         self.assertEqual(request["language"], "en-US")
 
     def test_normalization_filter_matches_scheduler(self):

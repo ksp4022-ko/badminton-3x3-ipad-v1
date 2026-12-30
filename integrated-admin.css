@@ -382,3 +382,11 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
  .side-menu-layout #adminTools .side-nav button{padding:4px 0;font-size:16px;text-align:center;}
 }
 @media(prefers-reduced-motion:reduce){.side-menu-layout .status-toggle::before,.side-menu-layout .status-toggle::after{transition:none;}}
+/* 合成選項（控制台 → 語音） */
+#sidePagevoice>.side-synth{grid-column:1 / -1;columns:auto;}
+.side-menu-layout #adminTools .side-synth .look-options{display:grid;gap:8px;}
+.side-menu-layout #adminTools .side-synth .look-group{margin:0;}
+.side-menu-layout #adminTools .side-synth .look-choice{white-space:nowrap;font-size:15px;}
+.side-menu-layout #adminTools .side-synth-actions{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px;margin-top:12px;}
+.side-menu-layout #adminTools .side-synth-actions button{min-height:48px;margin:0;padding:4px;font-size:15px;}
+.side-synth-note{min-height:22px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.5;white-space:pre-line;}

@@ -1032,7 +1032,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.13.0';
+  const APP_VERSION = '2.14.0';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1055,6 +1055,17 @@
   const DEFAULT_COLLAPSED_SECTIONS = ['restSectionBody','adminSectionBody','autoCallBody','playerManageBody','gamesManageBody','systemOpsBody'];
   const ADMIN_COLLAPSIBLE_SECTIONS = ['adminTodayBody','adminVoiceBody','adminLocalVoiceBody','adminPlayersBody','adminCourtsBody','adminDisplayBody','adminDataBody'];
 
+  // 合成選項：[id, 顯示文字, 送後端的值]，值要與後端清單一致（services/tts-generator/core.py、Worker）。
+  // 預設值沿用 local-voice-v1 的 voice / rate 與 key，既有音源不必重做。
+  // 必須宣告在 loadState() 之前：讀取存檔時就會用到。
+  const VOICE_SYNTH_DEFAULTS = {zhVoice:'xiaozhen', zhRate:'normal', enVoice:'ana', enRate:'normal', pitch:'normal'};
+  const VOICE_SYNTH_CHOICES = {
+    zhVoice:[['xiaozhen','曉臻（女）','zh-TW-HsiaoChenNeural'], ['xiaoyu','曉雨（女）','zh-TW-HsiaoYuNeural'], ['yunzhe','雲哲（男）','zh-TW-YunJheNeural']],
+    zhRate:[['slow','慢','-20%'], ['normal','標準','default'], ['fast','快','+20%']],
+    enVoice:[['ana','Ana（童聲）','en-US-AnaNeural'], ['aria','Aria（女）','en-US-AriaNeural'], ['jenny','Jenny（女）','en-US-JennyNeural'], ['guy','Guy（男）','en-US-GuyNeural']],
+    enRate:[['slow','慢','-50%'], ['normal','標準','-35%'], ['fast','快','-15%']],
+    pitch:[['low','低','-20Hz'], ['normal','標準','+0Hz'], ['high','高','+20Hz']]
+  };
   let state = loadState();
   let selectedPlayer = loadSelectedPlayer();
   let isAdmin = false;
@@ -1128,6 +1139,10 @@
     'zh-TW':{voice:'zh-TW-HsiaoChenNeural', rate:'default'},
     'en-US':{voice:'en-US-AnaNeural', rate:'-35%'}
   };
+  let voiceSynthOverride = null;
+  let voiceSynthBusy = false;
+  const VOICE_LIMIT_WAIT_MS = 10000;
+  let voicePreviewAudio = null;
   let localVoiceDbPromise = null;
   let memoryVoiceAssets = {};
   let localVoiceDetailsExpanded = false;
@@ -1421,6 +1436,7 @@
         autoCallMode:'off',
         voiceRate:'normal',
         edgePlaybackRate:1,
+        voiceSynth:null,
         legacyEdgeNameGapMs:30,
         voicePitch:'normal',
         voiceLang:'zh-TW-first',
@@ -1509,6 +1525,7 @@
       p.createdAt = p.createdAt || nowIso();
       p.updatedAt = p.updatedAt || nowIso();
     });
+    merged.settings.voiceSynth = normalizeVoiceSynth(merged.settings.voiceSynth);
     merged.settings.edgePlaybackRate = normalizeEdgePlaybackRate(merged.settings.edgePlaybackRate);
     merged.settings.legacyEdgeNameGapMs = normalizeLegacyEdgeNameGap(merged.settings.legacyEdgeNameGapMs);
     merged.version = APP_VERSION;
@@ -3473,12 +3490,38 @@
   }
 
   function localVoiceSpec(language){
-    return LOCAL_VOICE_SPECS[language] || LOCAL_VOICE_SPECS['zh-TW'];
+    const base = LOCAL_VOICE_SPECS[language] || LOCAL_VOICE_SPECS['zh-TW'];
+    if(!voiceSynthSupported()) return base;
+    const options = voiceSynthOverride || normalizeVoiceSynth(state.settings.voiceSynth);
+    const prefix = language === 'en-US' ? 'en' : 'zh';
+    return {voice:voiceSynthValue(prefix + 'Voice', options), rate:voiceSynthValue(prefix + 'Rate', options), pitch:voiceSynthValue('pitch', options)};
+  }
+
+  function voiceSynthSupported(){ return document.documentElement.classList.contains('modernIpad'); }
+
+  function normalizeVoiceSynth(value){
+    const result = {};
+    Object.keys(VOICE_SYNTH_DEFAULTS).forEach(function(field){
+      const id = value && value[field];
+      result[field] = VOICE_SYNTH_CHOICES[field].some(function(choice){ return choice[0] === id; }) ? id : VOICE_SYNTH_DEFAULTS[field];
+    });
+    return result;
+  }
+
+  function voiceSynthValue(field, options){
+    return VOICE_SYNTH_CHOICES[field].filter(function(choice){ return choice[0] === options[field]; })[0][2];
+  }
+
+  // 只在同步計算描述時暫時改用另一組選項；期間不可有 await，呼叫中的音源才不會受影響。
+  function withVoiceSynth(options, build){
+    voiceSynthOverride = normalizeVoiceSynth(options);
+    try{ return build(); }finally{ voiceSynthOverride = null; }
   }
 
   function localVoiceKey(type, spokenText, language){
     const spec = localVoiceSpec(language);
-    return [LOCAL_VOICE_SPEC_VERSION, type, language, spec.voice, spec.rate, spokenText].join('|');
+    const pitch = spec.pitch && spec.pitch !== '+0Hz' ? [spec.pitch] : [];
+    return [LOCAL_VOICE_SPEC_VERSION, type, language, spec.voice, spec.rate].concat(pitch, spokenText).join('|');
   }
 
   function openLocalVoiceDb(){
@@ -3554,6 +3597,7 @@
       language:language,
       voice:spec.voice,
       rate:spec.rate,
+      pitch:spec.pitch || '+0Hz',
       specVersion:LOCAL_VOICE_SPEC_VERSION
     };
   }
@@ -3613,7 +3657,7 @@
   }
 
   function validLocalVoiceRecord(record, desc){
-    return !!(record && record.blob && record.type === desc.type && record.spokenText === desc.spokenText && record.language === desc.language && record.voice === desc.voice && record.rate === desc.rate && record.specVersion === desc.specVersion);
+    return !!(record && record.blob && record.type === desc.type && record.spokenText === desc.spokenText && record.language === desc.language && record.voice === desc.voice && record.rate === desc.rate && (record.pitch || '+0Hz') === (desc.pitch || '+0Hz') && record.specVersion === desc.specVersion);
   }
 
   function descriptorLabel(desc){
@@ -3681,7 +3725,7 @@
       const rows = check.missing.length ? check.missing : check.ready;
       list.innerHTML = rows.map(function(desc){
         const status = check.missing.length ? '缺少' : 'Ready';
-        return '<div class="voice-asset-row" data-voice-key="' + escapeHtml(desc.key) + '"><div><div>' + escapeHtml(descriptorLabel(desc)) + '</div><div class="voice-asset-meta">' + escapeHtml(desc.language + ' | ' + desc.voice + ' | ' + desc.rate + ' | ' + status) + '</div></div><button class="danger" data-delete-voice-key="' + escapeHtml(desc.key) + '">刪除</button></div>';
+        return '<div class="voice-asset-row" data-voice-key="' + escapeHtml(desc.key) + '"><div><div>' + escapeHtml(descriptorLabel(desc)) + '</div><div class="voice-asset-meta">' + escapeHtml(desc.language + ' | ' + desc.voice + ' | ' + desc.rate + (desc.pitch && desc.pitch !== '+0Hz' ? ' | ' + desc.pitch : '') + ' | ' + status) + '</div></div><button class="danger" data-delete-voice-key="' + escapeHtml(desc.key) + '">刪除</button></div>';
       }).join('');
     }
     if(dangerActions) dangerActions.style.display = localVoiceDetailsExpanded ? '' : 'none';
@@ -3689,16 +3733,129 @@
   }
 
   async function fetchGeneratedVoice(desc){
+    const base = LOCAL_VOICE_SPECS[desc.language] || {};
+    const custom = desc.voice !== base.voice || desc.rate !== base.rate || (desc.pitch || '+0Hz') !== '+0Hz';
+    const body = {text:desc.spokenText, language:desc.language};
+    if(custom){
+      body.voice = desc.voice;
+      body.rate = desc.rate === 'default' ? '+0%' : desc.rate;
+      body.pitch = desc.pitch;
+    }
     const response = await fetch(LOCAL_VOICE_API, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text:desc.spokenText, language:desc.language})
+      body:JSON.stringify(body)
     });
+    if(response && response.status === 429) throw voiceError('limited');
+    // 後端沒回報真正使用的聲音，就是還沒更新；不可把預設聲音存成新選項。
+    if(custom && response && response.ok && response.headers.get('X-Voice-Spec') !== [body.voice, body.rate, body.pitch].join('|')) throw voiceError('backend');
     const type = response && response.headers && response.headers.get ? String(response.headers.get('Content-Type') || '') : '';
     if(!response || !response.ok || type.toLowerCase().indexOf('audio/mpeg') < 0) throw new Error('voice generate failed');
     const blob = await response.blob();
     if(!blob || Number(blob.size || 0) <= 0) throw new Error('empty voice asset');
     return blob;
+  }
+
+  function voiceError(code){
+    const err = new Error('voice ' + code);
+    err.code = code;
+    return err;
+  }
+
+  // 後端每分鐘限 20 句：遇到限制就等下一分鐘，不算失敗。
+  async function createVoiceAsset(desc, report){
+    for(let tries = 0; ; tries += 1){
+      try{
+        const blob = await fetchGeneratedVoice(desc);
+        await localVoicePut(Object.assign({}, desc, {blob:blob, createdAt:nowIso()}));
+        return blob;
+      }catch(err){
+        if(!err || err.code !== 'limited' || tries >= 8) throw err;
+        report('已達每分鐘上限，稍等後會自動繼續…');
+        await new Promise(function(resolve){ setTimeout(resolve, VOICE_LIMIT_WAIT_MS); });
+      }
+    }
+  }
+
+  // 先把新聲音全部做好才切換；任何一句失敗都維持原本的聲音。
+  async function applyVoiceSynth(options, report){
+    if(!voiceSynthSupported() || voiceSynthBusy || localVoiceGenerating) return {ok:false, reason:'busy'};
+    const next = normalizeVoiceSynth(options);
+    voiceSynthBusy = localVoiceGenerating = true;
+    renderPanel();
+    const failed = {};
+    let backend = false;
+    let ready = false;
+    try{
+      // 第二輪補上合成期間才加入的球員。
+      for(let round = 0; round < 2 && !ready && !backend; round += 1){
+        const missing = (await localVoiceCheck(withVoiceSynth(next, requiredLocalVoiceAssetsForToday))).missing;
+        for(let i = 0; i < missing.length && !backend; i += 1){
+          const progress = '正在合成 ' + (i + 1) + ' / ' + missing.length + '：' + missing[i].spokenText;
+          if(failed[missing[i].key]) continue;
+          report(progress);
+          try{ await createVoiceAsset(missing[i], function(note){ report(progress + '\n' + note); }); }
+          catch(err){ console.error(err); failed[missing[i].key] = missing[i].spokenText; backend = !!err && err.code === 'backend'; }
+        }
+        ready = !(await localVoiceCheck(withVoiceSynth(next, requiredLocalVoiceAssetsForToday))).missing.length;
+      }
+    }finally{
+      voiceSynthBusy = localVoiceGenerating = false;
+      renderPanel();
+    }
+    if(!ready){
+      report(backend ? '語音後端還沒更新，這個選項暫時不能用。聲音維持原本的設定。'
+        : '有音源沒有合成成功，聲音維持原本的設定。\n' + Object.keys(failed).map(function(key){ return failed[key]; }).join('、') + '\n請確認網路後再按一次，只會補做缺少的。');
+      return {ok:false, reason:backend ? 'backend' : 'failed'};
+    }
+    state.settings.voiceSynth = next;
+    saveState();
+    await refreshLocalVoiceStatus();
+    revalidateEdgeIfActive('voiceSynth');
+    report('✓ 已換成新的聲音');
+    return {ok:true};
+  }
+
+  function voicePreviewDescriptor(language){
+    if(language !== 'en-US') return voiceAssetDescriptor('court', '請到' + courtLabel(activeCourts()[0]) + '號場', 'zh-TW');
+    const name = restPlayerNamesForEdgeCheck().map(edgeSpokenName).filter(function(item){ return item && detectNameLanguage(item) === 'en-US'; })[0];
+    return voiceAssetDescriptor('player', name || 'Chris', 'en-US');
+  }
+
+  async function previewVoiceSynth(options, language, report){
+    if(voiceSynthBusy || localVoiceGenerating) return {ok:false, reason:'busy'};
+    if(activeCallAudio){ report('正在呼叫，請稍後再試聽。'); return {ok:false, reason:'calling'}; }
+    // iOS 只允許點擊當下開始播放：先播一段無聲，下載完再換成試聽內容。
+    if(voicePreviewAudio) voicePreviewAudio.pause();
+    const audio = voicePreviewAudio = voicePreviewAudio || new Audio();
+    audio.src = LEGACY_AUDIO_SILENCE;
+    const unlocked = audio.play();
+    if(unlocked && unlocked.catch) unlocked.catch(function(){});
+    voiceSynthBusy = true;
+    try{
+      const desc = withVoiceSynth(options, function(){ return voicePreviewDescriptor(language); });
+      const record = await localVoiceGet(desc.key);
+      let blob = validLocalVoiceRecord(record, desc) ? record.blob : null;
+      if(!blob){
+        report('正在準備試聽…');
+        blob = await createVoiceAsset(desc, report);
+      }
+      if(activeCallAudio){ report('正在呼叫，請稍後再試聽。'); return {ok:false, reason:'calling'}; }
+      const url = URL.createObjectURL(blob);
+      audio.onended = audio.onerror = function(){ URL.revokeObjectURL(url); audio.onended = audio.onerror = null; };
+      audio.src = url;
+      applyEdgePlaybackRate(audio);
+      await audio.play();
+      report('試聽：' + desc.spokenText);
+      return {ok:true};
+    }catch(err){
+      console.error(err);
+      report(err && err.code === 'backend' ? '語音後端還沒更新，這個選項暫時不能用。'
+        : err && err.name === 'NotAllowedError' ? '音源已準備好，請再按一次試聽。' : '試聽失敗，請確認網路後再試一次。');
+      return {ok:false, reason:err && err.code || 'failed'};
+    }finally{
+      voiceSynthBusy = false;
+    }
   }
 
   async function generateMissingVoiceAssets(){
@@ -3727,8 +3884,7 @@
         const desc = initial.missing[i];
         if(status) status.textContent = '正在建立音源 ' + (i + 1) + ' / ' + initial.missing.length + '\n' + desc.spokenText;
         try{
-          const blob = await fetchGeneratedVoice(desc);
-          await localVoicePut(Object.assign({}, desc, {blob:blob, createdAt:nowIso()}));
+          await createVoiceAsset(desc, function(note){ if(status) status.textContent = '正在建立音源 ' + (i + 1) + ' / ' + initial.missing.length + '\n' + note; });
           generated += 1;
         }catch(err){
           console.error(err);
@@ -6255,6 +6411,11 @@
       voiceAssetDescriptor:voiceAssetDescriptor,
       requiredLocalVoiceAssets:requiredLocalVoiceAssets,
       requiredLocalVoiceAssetsForToday:requiredLocalVoiceAssetsForToday,
+      voiceSynthSupported:voiceSynthSupported,
+      voiceSynthChoices:VOICE_SYNTH_CHOICES,
+      normalizeVoiceSynth:normalizeVoiceSynth,
+      applyVoiceSynth:applyVoiceSynth,
+      previewVoiceSynth:previewVoiceSynth,
       localVoicePut:localVoicePut,
       localVoiceGet:localVoiceGet,
       localVoiceGetAll:localVoiceGetAll,
@@ -6294,12 +6455,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.13.0';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.13.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.13.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.14.0';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.14.0';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.14.0';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.13.0';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.14.0';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }
