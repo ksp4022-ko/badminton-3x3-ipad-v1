@@ -101,6 +101,7 @@
   [['free','自由暢打'],['auto','自動排場'],['rotate','輪換拆組']].forEach(function(item){var option=element('option','',item[1]);option.value=item[0];modeSelect.appendChild(option);});
   modeSelect.onchange=function(){today.querySelector('#'+modeSelect.value+'ModeBtn').click();};modeField.appendChild(modeSelect);modes.appendChild(modeField);
   var voiceField=element('div','status-mode-field');voiceField.appendChild(element('span','','自動呼叫'));var voiceLink=element('button','');voiceLink.type='button';voiceLink.id='statusVoiceMode';voiceLink.onclick=function(){showTab('voice');};voiceField.appendChild(voiceLink);modes.appendChild(voiceField);quick.insertBefore(modes,today);
+  var avoidBox=buildAvoidBox();quick.insertBefore(avoidBox.node,today);
   today.querySelector('.today-mode-control').hidden=true;
   function textIfChanged(node,text){if(node.textContent!==text)node.textContent=text;}
   function refreshSession(){
@@ -121,6 +122,7 @@
    metrics.classList.toggle('helpers-off',state.settings.helperTextEnabled===false);start.classList.toggle('helpers-off',state.settings.helperTextEnabled===false);
    [['roster','名單'],['voice','音源'],['courts','場地']].forEach(function(item){var tile=document.getElementById('statusTile'+item[0]),label=item[1]+'：'+(metricValues[item[0]].getAttribute('aria-label')||metricValues[item[0]].textContent);if(tile.getAttribute('aria-label')!==label)tile.setAttribute('aria-label',label);});
    modeSelect.value=!state.settings.autoArrangeMode?'free':state.settings.rotateGroups?'rotate':'auto';
+   avoidBox.refresh(state);
    var body=call.querySelector('#autoCallBody');textIfChanged(voiceLink,body.classList.contains('mode-edge')?'Edge 固定語音':body.classList.contains('mode-browser')?'網頁合成語音':body.classList.contains('mode-checking')?'檢查中…':'關閉');
    if(refreshSide)refreshSide(state,count,courtCount,nextCount,source,!!first);
   }
@@ -197,7 +199,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.14.2';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.15.0';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
@@ -252,6 +254,51 @@
   }
   if(useSideMenu)buildSideMenu();else buildVoiceSynth(voice);
   showTab('today');window.StatusAdmin={showTab:showTab};
+  // 避開同場：只在輪換拆組顯示；名單只出現在控制台，排場畫面不顯示。
+  function buildAvoidBox(){
+   var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增避開同場'),drawn='',draft=null;
+   box.id='avoidBox';box.setAttribute('aria-label','避開同場');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
+   box.appendChild(element('h4','avoid-title','避開同場'));box.appendChild(list);box.appendChild(editor);box.appendChild(add);
+   function rules(){return api.getState().settings.avoidRules||[];}
+   function names(){var seen=[];api.getState().players.forEach(function(p){if(p.isActive!==false&&seen.indexOf(p.name)<0)seen.push(p.name);});return seen;}
+   function button(text,cls,run){var b=element('button',cls,text);b.type='button';b.onclick=run;return b;}
+   function save(next){draft=null;api.setAvoidRules(next);draw();}
+   function edit(name){var rule=rules().filter(function(r){return r.name===name;})[0];draft={from:rule?name:'',name:name||'',avoid:rule?rule.avoid.slice():[]};draw();}
+   function draw(){
+    var present=names();list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
+    if(!draft){
+     if(!rules().length)list.appendChild(element('p','avoid-note','還沒有設定。例如：A 不想跟 B、C 同一面場。'));
+     rules().forEach(function(rule){
+      var row=element('div','avoid-row'),text=element('div','avoid-text');text.appendChild(element('strong','',rule.name));
+      text.appendChild(document.createTextNode(' 避開 '+rule.avoid.join('、')));if(present.indexOf(rule.name)<0)text.appendChild(element('span','avoid-away','（今天不在名單）'));
+      var change=button('修改','',function(){edit(rule.name);}),remove=button('刪除','avoid-remove',function(){save(rules().filter(function(r){return r.name!==rule.name;}));});
+      change.setAttribute('aria-label','修改 '+rule.name);remove.setAttribute('aria-label','刪除 '+rule.name);row.appendChild(text);row.appendChild(change);row.appendChild(remove);list.appendChild(row);
+     });
+     return;
+    }
+    var label=element('label','avoid-label','誰要避開（湊不開時由這個人多等）'),select=element('select');select.id='avoidOwnerSelect';select.appendChild(new Option('請選擇',''));
+    var owners=draft.from&&present.indexOf(draft.from)<0?[draft.from].concat(present):present;owners.forEach(function(n){select.appendChild(new Option(n,n));});select.value=draft.name;
+    select.onchange=function(){var name=select.value,had=!draft.from&&rules().filter(function(r){return r.name===name;})[0];draft.name=name;if(had){draft.from=name;draft.avoid=had.avoid.slice();}draft.avoid=draft.avoid.filter(function(n){return n!==name;});draw();};
+    label.appendChild(select);editor.appendChild(label);
+    if(draft.name){
+     editor.appendChild(element('div','avoid-label','不跟誰同場（可多選）'));var chips=element('div','avoid-chips');
+     draft.avoid.filter(function(n){return present.indexOf(n)<0;}).concat(present).forEach(function(n){
+      if(n===draft.name)return;var chip=button(n,'avoid-chip',function(){var at=draft.avoid.indexOf(n);if(at<0)draft.avoid.push(n);else draft.avoid.splice(at,1);chip.setAttribute('aria-pressed',String(at<0));done.disabled=!draft.avoid.length;});
+      chip.setAttribute('aria-pressed',String(draft.avoid.indexOf(n)>=0));chips.appendChild(chip);
+     });editor.appendChild(chips);
+    }
+    var foot=element('div','avoid-foot'),done=button('儲存','primary',function(){
+     var next=rules().filter(function(r){return r.name!==draft.name&&r.name!==draft.from;});next.push({name:draft.name,avoid:draft.avoid.slice()});save(next);
+    });done.id='avoidSaveBtn';done.disabled=!draft.name||!draft.avoid.length;
+    foot.appendChild(button('取消','',function(){draft=null;draw();}));foot.appendChild(done);editor.appendChild(foot);
+   }
+   add.onclick=function(){edit('');};
+   return {node:box,refresh:function(state){
+    var on=!!state.settings.autoArrangeMode&&state.settings.rotateGroups===true,mark=JSON.stringify([rules(),names()]);
+    if(box.hidden!==!on)box.hidden=!on;
+    if(mark!==drawn&&!draft){drawn=mark;draw();}
+   }};
+  }
   // Edge 合成選項：新 iPad 放在左側選單的「語音」，手機與電腦放在「語音」分頁；舊 iPad 沒有。
   function buildVoiceSynth(place){
    if(!window.__badmintonIpadV1.voiceSynthSupported())return;
@@ -303,7 +350,7 @@
    // 聚會
    var line=element('p','side-summary');line.id='sideSummary';line.setAttribute('aria-live','polite');
    sideCard(columns.today[0],'目前聚會',[line,nextStep,start]);
-   sideCard(columns.today[1],'排場',[modeField,actions,byId('matchHistoryBtn')]);
+   sideCard(columns.today[1],'排場',[modeField,avoidBox.node,actions,byId('matchHistoryBtn')]);
    sideCard(columns.today[0],'重新開始',[element('p','side-note','所有人回到休息區，場次歸零，對戰組合重新計算。'),byId('resetTodayBtn')],'side-danger');
    // 名單
    update.hidden=false;update.textContent='編輯今日名單';

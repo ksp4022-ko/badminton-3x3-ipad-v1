@@ -403,3 +403,22 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
  .preview-tabbed-layout #adminTools .side-synth-actions{grid-template-columns:1fr 1fr;}
  .preview-tabbed-layout #adminTools .side-synth-actions #voiceSynthApply{grid-column:1 / -1;}
 }
+/* 避開同場（控制台 → 聚會，輪換拆組） */
+.avoid-box[hidden],.avoid-box [hidden]{display:none!important;}
+.avoid-box{margin:0 0 14px;padding:12px;border:1px solid #cdd6e1;border-radius:12px;}
+.avoid-title{margin:0 0 8px;font-size:15px;font-weight:700;}
+.preview-tabbed-layout #adminTools .avoid-note{display:block;margin:0 0 10px;font-size:14px;font-weight:400;line-height:1.5;}
+.avoid-row{display:flex;align-items:center;padding:6px 0;border-top:1px solid rgba(148,163,184,.35);}
+.avoid-row:first-child{border-top:0;}
+.avoid-text{flex:1;min-width:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere;word-break:break-word;}
+.avoid-away{font-size:13px;opacity:.75;}
+.preview-tabbed-layout #adminTools .avoid-row button{flex:none;width:auto;min-width:56px;min-height:44px;margin:0 0 0 6px;padding:4px 10px;font-size:15px;}
+.preview-tabbed-layout #adminTools .avoid-row .avoid-remove{color:#b91c1c;}
+.preview-tabbed-layout #adminTools .avoid-add{width:100%;min-height:48px;margin:6px 0 0;font-size:16px;}
+.avoid-label{display:block;margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.4;}
+.preview-tabbed-layout #adminTools .avoid-label select{display:block;width:100%;min-height:48px;margin:6px 0 12px;font-size:16px;}
+.avoid-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;}
+.preview-tabbed-layout #adminTools .avoid-chip{min-height:44px;margin:0;padding:4px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.preview-tabbed-layout #adminTools .avoid-chip[aria-pressed="true"]{background:#b91c1c;border-color:#b91c1c;color:#fff;}
+.avoid-foot{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:12px;}
+.preview-tabbed-layout #adminTools .avoid-foot button{min-height:48px;margin:0;font-size:16px;}

@@ -6,7 +6,7 @@
 - Git: `https://github.com/ksp4022-ko/badminton-3x3-ipad-v1.git`
 - Branch: `main`
 - 本次交接的功能基線：`be7b964`。
-- 目前 APP_VERSION / package version：`2.14.2`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
+- 目前 APP_VERSION / package version：`2.15.0`（2.1.0 新版控制台；2.1.1 看板磁吸；2.1.2 區頭樣式；2.2.0 系統配色；2.3.0 A 橘底＋無綠 D/E/F；2.4.0 藍牙鍵盤下場；2.4.1 舊 iPad 鍵盤相容；2.5.0 手機遙控下場；2.5.1 遙控頁重排；2.5.2 legacy 預備區數量；2.5.3 自動排場拆組；2.5.4 檢查更新；2.6.0 新增輪換拆組模式）。
 - 交接文件本身會有較新的提交；請讀最新 main，不要 checkout 回上述舊提交。
 - 先讀 `AGENTS.md`、`CLAUDE.md`，再依使用者下一個要求修改。
 - Windows 目前工作目錄：`C:\Users\kosp\Documents\Roate_sim\github-publish-badminton-3x3-ipad-v1`。
@@ -278,6 +278,12 @@ Legacy iOS12 與 Modern 需分開驗證；UA 模擬不能當成舊 iPad 實機�
 - Worker 每分鐘 20 句，遇 429 會等待後自動繼續。
 - 部署順序：Render（本 repo `services/tts-generator`）→ Worker（`npm run deploy`，手動）→ App。
 - 測試：`node tools/voice-options-test.js`、`python3 -m unittest discover -s tests`（在 services/tts-generator）。
+
+2.15.0 避開同場（輪換拆組的附加名單，使用者決定；控制台 → 聚會，只在輪換拆組顯示）：
+- `settings.avoidRules = [{name, avoid:[姓名]}]`，以姓名記錄（換名單後同名仍有效，改名會跟著改）。同一面場 4 人就算；avoid 名單裡的人彼此不受限。
+- 衝突時由 name 這個人多等；他已讓過一次（`rotationHeld`）且只衝突 1 人時換對方讓（`avoidOwners`）。
+- 生效點：`groupCost`、`pickMixedGroup`、`reserveNextLineup`、`topUpNext1`、`relieveNext1`（預備 1 上場前與排完後）、隨機填滿、預備區重組。手動不拆的組優先，不套用。
+- 名單不顯示在排場畫面。測試：`node tools/avoid-list-test.js`。
 
 ## 檢查與發布
 
