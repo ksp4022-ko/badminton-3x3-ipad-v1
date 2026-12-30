@@ -167,7 +167,9 @@
     .slot-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0;}
     .slot{border:2px dashed #94a3b8;border-radius:16px;background:#f8fafc;min-height:54px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
     .slot.empty::after{content:"點此放入";color:#94a3b8;font-weight:900;font-size:clamp(14px,1.5vw,20px)}
-    .manual-group-pill{background:#b45309;color:#fff;border-radius:999px;padding:2px 12px;font-size:16px;line-height:1.35;font-weight:900;white-space:nowrap;}
+    .manual-group-pill{position:relative;background:#b45309;color:#fff;border-radius:999px;padding:2px 12px;font-size:16px;line-height:1.35;font-weight:900;white-space:nowrap;}
+    @media (orientation:portrait){html:not(.legacyIpad) .manual-group-pill.crowded{padding:2px 7px;font-size:13px;line-height:1.6;}html:not(.legacyIpad) .crowded .manual-group-prefix{display:none;}}
+    .manual-group-pill:after{content:'';position:absolute;top:-12px;right:-10px;bottom:-12px;left:-10px;}
     html.legacyIpadLandscape .manual-group-pill{padding:5px 14px;font-size:20px;}
     html body .zone-card.manual-group{border-color:#b45309;box-shadow:0 0 0 3px #b45309 inset;}
     .slot.empty.await-finisher::after{content:"等下場補 1 人";}
@@ -1032,7 +1034,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.14.1';
+  const APP_VERSION = '2.14.2';
   const SETUP_TEST_MODE = location.search.indexOf('setup-test=1') >= 0;
   const UI_PREVIEW_MODE = location.search.indexOf('ui-preview=1') >= 0;
   const CLASSIC_UI = location.search.indexOf('classic=1') >= 0;
@@ -1544,7 +1546,7 @@
   // 回復上一步（新 iPad 排場）：下場、移動貼紙、上場、重組、隨機填滿都可退回，最多 20 步；關掉 App 就清空。
   const UNDO_LIMIT = 20;
   const UNDO_BOARD_ACTIONS = ['moveToRest','movePlayer','courtDown','autoCourtDown','nextUp','autoNextUp','regroupNext','randomFillCourts','undoStep'];
-  const UNDO_HARMLESS_ACTIONS = ['renamePlayer','addPlayer'];
+  const UNDO_HARMLESS_ACTIONS = ['renamePlayer','addPlayer','unlockManualGroup'];
   const UNDO_KEEP_FIELDS = ['id','name','color','marked','isActive','sortOrder','updatedAt'];
   let undoSteps = [];
   let undoButton = null;
@@ -2156,7 +2158,7 @@
       : '';
     const titleHtml = useMarquee
       ? `<div class="call-marquee"><span>${title}</span></div>`
-      : `<div class="zone-title">${title}</div>${isCourt ? '<div class="court-down-pill">下場 <span class="arrow">↓</span></div>' : manual ? '<div class="manual-group-pill">手動・不拆</div>' : '<div></div>'}`;
+      : `<div class="zone-title">${title}</div>${isCourt ? '<div class="court-down-pill">下場 <span class="arrow">↓</span></div>' : manual ? `<div class="manual-group-pill${activeNexts().length > 2 ? ' crowded' : ''}" data-unlock-zone="${zone}"><span class="manual-group-prefix">手動・</span>${players.length < 4 ? '待補 ' + (4 - players.length) + ' 人' : '不拆'}<span class="manual-group-x"> ✕</span></div>` : '<div></div>'}`;
     return `<div class="zone-card${highlightClass}${manual ? ' manual-group' : ''}" data-zone-card="${zone}"><button class="zone-head ${actionClass}" ${actionData} type="button">${titleHtml}<div class="zone-count">${players.length}/4</div></button><div class="slot-grid">${slots}</div></div>`;
   }
 
@@ -2503,7 +2505,11 @@
     targetSlot = Number(targetSlot);
     if(!SLOTS.includes(targetSlot)) return false;
     const target = occupant(targetZone, targetSlot);
-    if(target && target.id !== p.id){
+    const oldLocked = isManualGroup(oldZone);
+    const targetLocked = isManualGroup(targetZone);
+    const swapped = !!target && target.id !== p.id;
+    if(swapped){
+      target.manualGroup = oldLocked;
       target.zone = oldZone;
       target.slot = oldZone === 'rest' ? null : oldSlot;
       target.updatedAt = nowIso();
@@ -2511,7 +2517,10 @@
     p.zone = targetZone;
     p.slot = targetSlot;
     p.updatedAt = nowIso();
-    if(oldZone !== targetZone) lockManualGroups(target && target.id !== p.id ? [targetZone, oldZone] : [targetZone]);
+    if(oldZone !== targetZone){
+      p.manualGroup = targetLocked;
+      lockManualGroup(swapped && COURTS.includes(oldZone) ? '' : targetZone);
+    }
     logAction('movePlayer',targetZone,[p.name],`${zoneLabel(oldZone)} → ${zoneLabel(targetZone)} #${targetSlot}`);
     commitUndoStep(undoStep, target && target.id !== p.id ? p.name + ' 和 ' + target.name + ' 互換' : '移動 ' + p.name);
     saveState();
@@ -2669,15 +2678,26 @@
   // 排場模式：自由暢打 / 自動排場（整組遞補）/ 輪換拆組（autoArrangeMode + rotateGroups）。
   function rotateModeOn(){ return !!state.settings.autoArrangeMode && state.settings.rotateGroups === true; }
   // 手動排過的預備組：標記「手動・不拆」，輪換拆組時保持同組，上場後解除。
-  function lockManualGroups(zones){
+  // 只鎖放人進去的那一組；互換時另一組維持原狀，和場上的人互換也不鎖。
+  function lockManualGroup(zone){
     if(!rotateModeOn()) return;
-    zones.filter(zone => NEXTS.includes(zone)).forEach(zone => zonePlayers(zone).forEach(p => { p.manualGroup = true; }));
+    if(NEXTS.includes(zone)) zonePlayers(zone).forEach(p => { p.manualGroup = true; });
     activePlayers().forEach(p => { if(!NEXTS.includes(p.zone)) p.manualGroup = false; });
   }
   function isManualGroup(zone){
     if(!rotateModeOn() || !NEXTS.includes(zone)) return false;
     const group = zonePlayers(zone);
     return group.length >= 2 && group.some(p => p.manualGroup === true);
+  }
+  // 點「手動・不拆」標籤：這一組恢復自動拆分，人不動。
+  function unlockManualGroup(zone){
+    if(!isManualGroup(zone)) return false;
+    zonePlayers(zone).forEach(p => { p.manualGroup = false; });
+    logAction('unlockManualGroup', zone, [], zoneLabel(zone) + ' 取消手動不拆');
+    saveState();
+    render();
+    showToast(zoneLabel(zone) + ' 已取消不拆，恢復自動拆分');
+    return true;
   }
   function clearManualGroups(){ activePlayers().forEach(p => { p.manualGroup = false; }); }
   function setArrangeMode(mode){
@@ -5761,6 +5781,13 @@
       return true;
     }
     const zoneHead = closestByClass(e.target, 'zone-head');
+    const unlockPill = closestByClass(e.target, 'manual-group-pill');
+    if(unlockPill){
+      if(e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      unlockManualGroup(dataAttr(unlockPill, 'unlock-zone'));
+      return true;
+    }
     if(zoneHead && dataAttr(zoneHead, 'court')){
       if(e.cancelable) e.preventDefault();
       e.stopPropagation();
@@ -6455,12 +6482,12 @@
     // 系統配色: theme class before the console loads, colours from the generated themes.css.
     const colorTheme = String(state.settings.colorTheme || '');
     if(['a','b','c','d','e','f'].includes(colorTheme)) document.documentElement.classList.add('theme-' + colorTheme);
-    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.14.1';
-    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.14.1';document.head.appendChild(style);document.head.appendChild(themeStyle);
-    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.14.1';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
+    const themeStyle = document.createElement('link');themeStyle.rel = 'stylesheet';themeStyle.href = './themes.css?v=2.14.2';
+    const style = document.createElement('link');style.rel = 'stylesheet';style.href = './integrated-preview.css?v=2.14.2';document.head.appendChild(style);document.head.appendChild(themeStyle);
+    const lookStyle = document.createElement('link');lookStyle.rel = 'stylesheet';lookStyle.href = './board-look.css?v=2.14.2';lookStyle.onload = applyBoardLook;document.head.appendChild(lookStyle);
     applyBoardLook();
     const motion = document.createElement('script');motion.src = './vendor/motion.js';
-    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.14.1';document.body.appendChild(script);};
+    const loadPreview = function(){const script=document.createElement('script');script.src='./integrated-preview.js?v=2.14.2';document.body.appendChild(script);};
     motion.onload = loadPreview;motion.onerror = loadPreview;
     if(isLegacyIpadRuntime()) loadPreview();else document.body.appendChild(motion);
   }

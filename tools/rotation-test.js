@@ -174,12 +174,22 @@ async function runManual(browser, device) {
       return prompts;
     };
     const badges = () => Array.from(document.querySelectorAll('#nextRow .manual-group')).map((n) => n.getAttribute('data-zone-card') + ':' + n.querySelector('.manual-group-pill').textContent).join();
-    // 16 人：對調預備 1、2 的人，兩組都標註；預備 2 遞補後仍是同 4 人。
+    // 16 人：對調預備 1、2 的人，只標註放人進去的預備 2；預備 2 遞補後仍是同 4 人。
     setup(16); out.before = badges();
     api.movePlayer('p8', 'next2', 1); api.render(); out.swapped = badges();
     const group = at('next2').join(); await down('court1');
     out.kept = at('next1').join() === group; out.shifted = badges();
     await down('court2'); out.wentUp = at('court2').join() === group; out.after = badges();
+    // 和場上的人互換（兩個方向）不鎖；原本就鎖住的組維持鎖住。
+    setup(16); api.movePlayer('p8', 'court1', 1); api.render(); out.courtSwap = badges();
+    setup(16); api.movePlayer('p0', 'next1', 1); api.render(); out.courtSwapIn = badges();
+    setup(16); api.movePlayer('p8', 'next2', 1); api.movePlayer('p13', 'court1', 1); api.render(); out.keepLocked = badges();
+    setup(16); api.movePlayer('p8', 'next2', 1); api.movePlayer('p13', 'next1', 2); api.render(); out.leaveLocked = badges();
+    // 不滿 4 人標「待補」；點標籤取消，人不動、不會上場（即使有空場）。
+    setup(14); api.movePlayer('p8', 'next2', 1); api.movePlayer('p9', 'next2', 3); api.render(); out.short = badges().split(',').pop();
+    setup(12); api.getState().players.slice(0, 4).forEach((p) => api.movePlayer(p.id, 'rest', null)); api.movePlayer('p0', 'next1', 1); api.render();
+    const where = () => api.getState().players.map((p) => p.id + p.zone + p.slot).join(), spot = where();
+    const had = badges() !== ''; document.querySelector('.manual-group-pill').click(); await new Promise((r) => setTimeout(r, 50)); out.unlocked = [badges(), had, where() === spot];
     // 移回休息區、重組都會解除。
     setup(16); api.movePlayer('p8', 'next2', 1); api.regroupNextPlayers(); out.regrouped = badges();
     // 12 人、預備 1 手動只排 2 人、預備 2 排 2 人：由下場的人補滿，預備 2 的 2 人保持同組。
@@ -222,8 +232,8 @@ async function runManual(browser, device) {
   });
   assert.deepEqual(r.errors, [], device + ' manual fuzz');
   assert(r.locked > 20, 'fuzz exercised manual groups ' + r.locked);
-  assert.equal(r.before, ''); assert.equal(r.swapped, 'next1:手動・不拆,next2:手動・不拆');
-  assert(r.kept && r.wentUp, device + ' manual group stays together'); assert.equal(r.shifted, 'next1:手動・不拆'); assert.equal(r.after, ''); assert.equal(r.regrouped, '');
+  assert.equal(r.before, ''); assert.equal(r.swapped, 'next2:手動・不拆 ✕'); assert.equal(r.courtSwap, ''); assert.equal(r.courtSwapIn, ''); assert.equal(r.keepLocked, 'next2:手動・不拆 ✕'); assert.equal(r.leaveLocked, 'next1:手動・不拆 ✕,next2:手動・不拆 ✕'); assert.equal(r.short, 'next2:手動・待補 1 人 ✕'); assert.deepEqual(r.unlocked, ['', true, true]);
+  assert(r.kept && r.wentUp, device + ' manual group stays together'); assert.equal(r.shifted, 'next1:手動・不拆 ✕'); assert.equal(r.after, ''); assert.equal(r.regrouped, '');
   assert.deepEqual([r.pairPrompts, r.pairFull, r.pairKept], [0, 4, true], device + ' manual pairs');
   await context.close();
   console.log('PASS ' + device + ' manual groups (' + r.locked + ' locked)');
