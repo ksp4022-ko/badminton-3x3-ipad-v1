@@ -2799,14 +2799,14 @@
   function markCost(group){
     if(activePlayers().filter(p => p.marked === true).length < 2) return 0;
     const marks = group.filter(p => p.marked === true).length;
-    return (group.length === 4 && marks % 2 === 1) || (group.length === 3 && marks === 3) ? 3 : 0;
+    return (group.length === 4 && marks % 2 === 1) || (group.length === 3 && marks === 3) ? 60 : 0;
   }
   function groupCost(group){
     const together = state.playedTogether || {};
     let cost = Math.random() * 0.01 + markCost(group) + avoidCount(group) * 1000;
     group.forEach(function(a, i){
       cost += (Number(a.games) || 0) * 0.5;
-      group.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += n * n; });
+      group.slice(i + 1).forEach(function(b){ const n = Number(together[pairKey(a, b)]) || 0; cost += a.marked === true && b.marked === true ? 0 : n * n; });
     });
     return cost;
   }

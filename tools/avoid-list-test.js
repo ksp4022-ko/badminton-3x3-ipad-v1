@@ -66,6 +66,14 @@ const lab = () => { window.lab = {
       }
       assert.deepEqual(await page.evaluate(() => window.__badmintonIpadV1.getState().settings.avoidRules), [{ name: '阿明', avoid: ['小華', 'P2'] }]);
       assert.deepEqual(r, { together: true, manual: true, relieved: true, fill: 0, regroup: 0, norm: ONE, clean: [{ name: 'A', avoid: ['B'] }] }); assert.deepEqual(errors, []); await context.close(); console.log('PASS avoid manual, fill, regroup, normalize');
+    })(), (async () => {
+      // ◆ 只標 2 人：盡量每場同場（改動前 14 人約 74% 落單）；同時設分開排時分開排優先。
+      const { context, page, errors } = await open(browser, '18_6', { width: 1024, height: 768 }); await page.evaluate(lab);
+      const r = await page.evaluate(async () => { const L = window.lab, o = { games: 0, lone: 0, clash: 0 };
+        for (const rules of [[], [{ name: 'P0', avoid: ['P1'] }]]) for (let k = 0; k < 6; k++) { L.setup(14, rules); const st = L.api.getState(); st.players.forEach((p) => { p.marked = p.id === 'p0' || p.id === 'p1'; }); L.api.setState(st);
+          for (let i = 0; i < 21; i++) { const c = 'court' + (i % 2 + 1); await L.press(L.api.courtDown(c)); const on = L.at(c), n = ['p0', 'p1'].filter((id) => on.includes(id)).length; if (rules.length) o.clash += n === 2 ? 1 : 0; else if (n && i > 3) { o.games++; o.lone += n === 1 ? 1 : 0; } } }
+        return o; });
+      assert(r.lone / r.games < 0.45 && r.clash === 0, 'marks ' + JSON.stringify(r)); assert.deepEqual(errors, []); await context.close(); console.log('PASS marks together ' + JSON.stringify(r));
     })(), ...[['18_6', 1180, 820], ['18_6', 820, 1180], ['18_6', 402, 874, PHONE], ['12_5_7', 1024, 768]].map(async ([v, width, height, agent]) => {
       const { context, page, errors } = await open(browser, v, { width, height }, agent), tag = v + ' ' + width, shot = (n) => process.argv[2] ? page.screenshot({ path: process.argv[2] + '/' + width + '-' + n + '.png' }) : null;
       assert.equal(await page.locator('#avoidBox').isVisible(), false, tag + ' hidden outside rotate');
