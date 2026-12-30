@@ -199,7 +199,7 @@
    if(!url){remoteBox.appendChild(element('p','status-remote-note','球友用手機掃描 QR code，就能遠端讓 1～4 號場下場。'));var on=element('button','status-remote-btn','啟用手機遙控');on.type='button';on.onclick=function(){remoteApi.enable();drawRemote();};remoteBox.appendChild(on);return;}
    var qr=element('div','status-remote-qr');qr.setAttribute('aria-label','手機遙控 QR code');remoteBox.appendChild(qr);
    function paint(){if(!window.qrcode)return;var q=window.qrcode(0,'M');q.addData(url);q.make();var img=document.createElement('img');img.alt='手機遙控 QR code';img.src=q.createDataURL(5,2);qr.innerHTML='';qr.appendChild(img);}
-   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.15.0';sc.onload=paint;document.body.appendChild(sc);}
+   if(window.qrcode)paint();else{var sc=document.createElement('script');sc.src='./vendor/qrcode-generator.js?v=2.15.1';sc.onload=paint;document.body.appendChild(sc);}
    var side=element('div','status-remote-side');side.appendChild(element('p','status-remote-note','手機掃描後即可遙控下場，掃一次可一直使用。'));
    var status=element('p','status-remote-status');side.appendChild(status);
    function showStatus(){var st=remoteApi.status();status.textContent=st==='online'?'● 已連線':st==='error'?'● 無法連線，請檢查網路':'● 連線中…';status.setAttribute('data-status',st);}
@@ -256,16 +256,20 @@
   showTab('today');window.StatusAdmin={showTab:showTab};
   // 分開排：只在輪換拆組顯示；名單只出現在控制台，排場畫面不顯示。
   function buildAvoidBox(){
-   var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增分開排'),drawn='',draft=null;
+   var api=window.__badmintonIpadV1,box=element('section','avoid-box'),list=element('div','avoid-list'),editor=element('div','avoid-editor'),add=element('button','avoid-add','＋ 新增分開排'),drawn='',draft=null,open=false;
+   var head=element('button','avoid-head'),count=element('span','avoid-count'),body=element('div','avoid-body');
    box.id='avoidBox';box.setAttribute('aria-label','分開排');add.type='button';add.id='avoidAddBtn';editor.hidden=true;
-   box.appendChild(element('h4','avoid-title','分開排'));box.appendChild(list);box.appendChild(editor);box.appendChild(add);
+   head.type='button';head.id='avoidHead';head.appendChild(element('span','avoid-title','分開排'));head.appendChild(count);body.id='avoidBody';head.setAttribute('aria-controls','avoidBody');
+   body.appendChild(list);body.appendChild(editor);body.appendChild(add);box.appendChild(head);box.appendChild(body);
+   function fold(next){open=next;body.hidden=!open;head.setAttribute('aria-expanded',String(open));}
+   head.onclick=function(){if(open&&draft){draft=null;draw();}fold(!open);};fold(false);
    function rules(){return api.getState().settings.avoidRules||[];}
    function names(){var seen=[];api.getState().players.forEach(function(p){if(p.isActive!==false&&seen.indexOf(p.name)<0)seen.push(p.name);});return seen;}
    function button(text,cls,run){var b=element('button',cls,text);b.type='button';b.onclick=run;return b;}
    function save(next){draft=null;api.setAvoidRules(next);draw();}
    function edit(name){var rule=rules().filter(function(r){return r.name===name;})[0];draft={from:rule?name:'',name:name||'',avoid:rule?rule.avoid.slice():[]};draw();}
    function draw(){
-    var present=names();list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
+    var present=names();count.textContent=rules().length?rules().length+' 組':'未設定';list.textContent='';editor.textContent='';editor.hidden=!draft;add.hidden=!!draft;list.hidden=!!draft;
     if(!draft){
      if(!rules().length)list.appendChild(element('p','avoid-note','還沒有設定。例如：A 和 B、C 分開排，不會排在同一面場。'));
      rules().forEach(function(rule){

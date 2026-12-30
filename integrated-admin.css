@@ -405,8 +405,13 @@ html.modernIpad .side-menu-layout.admin-v2 .panel-body{padding-left:max(14px,var
 }
 /* 分開排（控制台 → 聚會，輪換拆組） */
 .avoid-box[hidden],.avoid-box [hidden]{display:none!important;}
-.avoid-box{margin:0 0 14px;padding:12px;border:1px solid #cdd6e1;border-radius:12px;}
-.avoid-title{margin:0 0 8px;font-size:15px;font-weight:700;}
+.avoid-box{margin:0 0 14px;padding:0 12px;border:1px solid #cdd6e1;border-radius:12px;}
+.preview-tabbed-layout #adminTools .avoid-head{display:flex;align-items:center;width:100%;min-height:48px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;text-align:left;}
+.avoid-title{flex:1;font-size:16px;font-weight:700;}
+.avoid-count{font-size:15px;font-weight:400;opacity:.75;}
+.avoid-head:after{content:'';width:8px;height:8px;margin:-4px 4px 0 12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.avoid-head[aria-expanded="true"]:after{margin-top:4px;transform:rotate(225deg);}
+.avoid-body{padding:4px 0 12px;}
 .preview-tabbed-layout #adminTools .avoid-note{display:block;margin:0 0 10px;font-size:14px;font-weight:400;line-height:1.5;}
 .avoid-row{display:flex;align-items:center;padding:6px 0;border-top:1px solid rgba(148,163,184,.35);}
 .avoid-row:first-child{border-top:0;}
